@@ -593,7 +593,9 @@ class CoreTests(TestCase):
         self.assertNotContains(response, "ORCID could not be validated.")
         self.assertContains(response, "Connect your ORCID")
 
-    @override_settings(ENABLE_ORCID=True, ORCID_URL="https://sandbox.orcid.org/oauth/authorize")
+    @override_settings(
+        ENABLE_ORCID=True, ORCID_URL="https://sandbox.orcid.org/oauth/authorize"
+    )
     def test_profile_orcid_unverified(self):
         self.admin_user.orcid = "0000-0000-0000-0000"
         self.admin_user.save()
@@ -604,7 +606,9 @@ class CoreTests(TestCase):
         self.assertContains(response, "https://sandbox.orcid.org/0000-0000-0000-0000")
 
     @patch.object(models.Account, "is_orcid_token_valid")
-    @override_settings(ENABLE_ORCID=True, ORCID_URL="https://sandbox.orcid.org/oauth/authorize")
+    @override_settings(
+        ENABLE_ORCID=True, ORCID_URL="https://sandbox.orcid.org/oauth/authorize"
+    )
     def test_profile_orcid(self, mock_method):
         # override is_orcid_token valid make if valid
         mock_method.return_value = True
@@ -623,7 +627,8 @@ class CoreTests(TestCase):
     @patch.object(models.Account, "is_orcid_token_valid")
     @override_settings(
         ENABLE_ORCID=True,
-        URL_CONFIG="domain", ORCID_URL="https://sandbox.orcid.org/oauth/authorize"
+        URL_CONFIG="domain",
+        ORCID_URL="https://sandbox.orcid.org/oauth/authorize",
     )
     def test_profile_orcid_not_admin(self, mock_method):
         mock_method.return_value = True
