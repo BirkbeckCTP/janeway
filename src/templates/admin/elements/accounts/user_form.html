@@ -22,13 +22,12 @@
     <strong>{% trans "ORCID" %}</strong>
     <p>{{ form.instance.orcid|default:_("No ORCID") }}</p>
   </div>
+  {% else %}
+  <div class="flex wrap column-gap-2">
+      {% include 'admin/elements/accounts/orcid_field.html' with account=form.instance %}
+  </div>
   {% endif %}
 </div>
-{% if settings.ENABLE_ORCID %}
-  <div class="flex wrap column-gap-2">
-      {% include 'admin/elements/accounts/orcid_field.html' with form=form %}
-  </div>
-{% endif %}
 <hr />
 <h3 class="fs-3">{% trans "Biography and Signature" %}</h3>
 <div class="flex wrap column-gap-2">
