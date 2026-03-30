@@ -61,7 +61,12 @@ from metrics.logic import ArticleMetrics
 from review import models as review_models
 from utils.function_cache import cache, site_cache
 from utils.logger import get_logger
-from utils.orcid import validate_orcid, COMPILED_ORCID_REGEX, orcid_lookup_values
+from utils.orcid import (
+    validate_orcid,
+    COMPILED_ORCID_REGEX,
+    orcid_lookup_values,
+    normalized_orcid,
+)
 from utils.forms import plain_text_validator
 from journal import models as journal_models
 from review.const import (
@@ -3136,11 +3141,7 @@ class FrozenAuthor(AbstractLastModifiedModel):
     def orcid_uri(self):
         if not self.orcid:
             return ""
-        result = COMPILED_ORCID_REGEX.search(self.orcid)
-        if result:
-            return f"https://orcid.org/{result.group(0)}"
-        else:
-            return ""
+        return normalized_orcid(self.orcid)
 
     @property
     def orcid_id(self):
