@@ -75,6 +75,8 @@ def manage_news(request, news_pk=None):
             news_item = get_object_or_404(
                 models.NewsItem,
                 pk=news_pk,
+                content_type=request.model_content_type,
+                object_id=request.site_type.pk,
             )
             action = "edit"
         else:
