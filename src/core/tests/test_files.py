@@ -172,3 +172,56 @@ class TestFilesHandler(TestCase):
         indexed = file_.index_full_text()
 
         self.assertTrue(indexed)
+
+
+class TestTransformWithXSLAccess(TestCase):
+    def setUp(self):
+        self.tmp_dir = os.path.join(settings.BASE_DIR, "files", "temp")
+        os.makedirs(self.tmp_dir, exist_ok=True)
+        self.xml = self._write(
+            "doc.xml", "<article><body><sec><p>Hello</p></sec></body></article>"
+        )
+        self.secret = self._write("secret.xml", "<secret>do not read</secret>")
+
+    def _write(self, name, content):
+        handle = NamedTemporaryFile(
+            "w", dir=self.tmp_dir, suffix=f"-{name}", delete=False
+        )
+        handle.write(content)
+        handle.close()
+        self.addCleanup(os.unlink, handle.name)
+        return handle.name
+
+    def test_xsl_cannot_read_local_files(self):
+        xsl = self._write(
+            "read.xsl",
+            '<xsl:stylesheet version="1.0" '
+            'xmlns:xsl="http://www.w3.org/1999/XSL/Transform">'
+            '<xsl:template match="/"><out>'
+            f"<xsl:copy-of select=\"document('{self.secret}')\"/>"
+            "</out></xsl:template></xsl:stylesheet>",
+        )
+        result = files.transform_with_xsl(self.xml, xsl, recover=True)
+        self.assertNotIn("do not read", str(result))
+
+    def test_xsl_cannot_write_files(self):
+        target = os.path.join(self.tmp_dir, "written-by-xsl.txt")
+        self.addCleanup(lambda: os.path.exists(target) and os.unlink(target))
+        xsl = self._write(
+            "write.xsl",
+            '<xsl:stylesheet version="1.0" '
+            'xmlns:xsl="http://www.w3.org/1999/XSL/Transform" '
+            'xmlns:exsl="http://exslt.org/common" '
+            'extension-element-prefixes="exsl">'
+            '<xsl:template match="/">'
+            f'<exsl:document href="{target}" method="text">x</exsl:document>'
+            "<out/></xsl:template></xsl:stylesheet>",
+        )
+        files.transform_with_xsl(self.xml, xsl, recover=True)
+        self.assertFalse(os.path.exists(target))
+
+    def test_builtin_xsl_still_renders(self):
+        result = files.transform_with_xsl(
+            self.xml, os.path.join(settings.BASE_DIR, "transform", "xsl", "default.xsl")
+        )
+        self.assertIn("Hello", str(result))
