@@ -3,7 +3,9 @@ __author__ = "Open Library of Humanities"
 __license__ = "AGPL v3"
 __maintainer__ = "Open Library of Humanities"
 
-from mock import patch
+from types import SimpleNamespace
+
+from mock import Mock, patch
 from uuid import uuid4
 from django.urls.base import clear_script_prefix
 from django.shortcuts import reverse
@@ -13,7 +15,8 @@ from django.utils import timezone
 
 from core import models as core_models
 from core import views as core_views
-from utils import orcid
+from submission import models as submission_models
+from utils import models as util_models, orcid
 from utils.testing import helpers
 
 
@@ -1532,3 +1535,157 @@ class AccountIdentityTests(CoreViewTestsWithData):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response.url)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+
+@override_settings(URL_CONFIG="domain")
+class ManagerScopeTests(TestCase):
+    """Manager views only act on the current journal's objects."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        cls.editor = helpers.create_editor(
+            cls.journal_one, email="manager_scope_editor@example.org"
+        )
+        cls.regular_user = helpers.create_user(
+            "manager_scope_regular@example.org", is_active=True
+        )
+        cls.member_user = helpers.create_user(
+            "manager_scope_member@example.org", is_active=True
+        )
+
+    def setUp(self):
+        self.client.force_login(self.editor)
+
+    def get(self, url, data=None):
+        return self.client.get(url, data, SERVER_NAME=self.journal_one.domain)
+
+    def post(self, url, data=None):
+        return self.client.post(url, data or {}, SERVER_NAME=self.journal_one.domain)
+
+    def test_other_journal_group_member_cannot_be_removed(self):
+        own_group = core_models.EditorialGroup.objects.create(
+            name="Own", journal=self.journal_one, sequence=1
+        )
+        other_group = core_models.EditorialGroup.objects.create(
+            name="Other", journal=self.journal_two, sequence=1
+        )
+        membership = core_models.EditorialGroupMember.objects.create(
+            group=other_group, user=self.member_user, sequence=1
+        )
+        url = reverse(
+            "core_editorial_member_to_group", kwargs={"group_id": own_group.pk}
+        )
+        response = self.post(url, {"delete": membership.pk})
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            core_models.EditorialGroupMember.objects.filter(pk=membership.pk).exists()
+        )
+
+    def test_other_journal_section_cannot_be_deleted(self):
+        section = helpers.create_section(self.journal_two, name="Other section")
+        response = self.post(reverse("core_manager_sections"), {"delete": section.pk})
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            submission_models.Section.objects.filter(pk=section.pk).exists()
+        )
+
+    def test_user_history_only_shows_current_journal_emails(self):
+        own_article = helpers.create_article(self.journal_one)
+        other_article = helpers.create_article(self.journal_two)
+        own_entry = util_models.LogEntry.add_entry(
+            "Email",
+            "Own journal email",
+            "Info",
+            target=own_article,
+            is_email=True,
+            to=[self.member_user.email],
+        )
+        other_entry = util_models.LogEntry.add_entry(
+            "Email",
+            "Other journal email",
+            "Info",
+            target=other_article,
+            is_email=True,
+            to=[self.member_user.email],
+        )
+        account_entry = util_models.LogEntry.add_entry(
+            "Email Change Confirmation",
+            "Account email",
+            "Info",
+            target=self.member_user,
+            is_email=True,
+            to=[self.member_user.email],
+        )
+        response = self.get(
+            reverse("core_user_history", kwargs={"user_id": self.member_user.pk})
+        )
+        entries = list(response.context["log_entries"])
+        self.assertIn(own_entry, entries)
+        self.assertNotIn(other_entry, entries)
+        self.assertNotIn(account_entry, entries)
+
+    def plugin_settings_url(self, journal_id, group="get_settings"):
+        return reverse(
+            "core_edit_plugin_settings_groups",
+            kwargs={
+                "plugin": "scope_test_plugin",
+                "setting_group_name": group,
+                "journal": journal_id,
+            },
+        )
+
+    def fake_plugin_settings(self):
+        setting = SimpleNamespace(
+            processed_value="",
+            setting=SimpleNamespace(description=""),
+        )
+        return SimpleNamespace(
+            MANAGER_URL="",
+            SETTINGS_GROUPS=("get_settings",),
+            get_settings=lambda: [
+                {"name": "scope_setting", "types": "char", "object": setting}
+            ],
+            install=Mock(),
+        )
+
+    def post_plugin_settings(self, journal_id):
+        util_models.Plugin.objects.create(name="scope_test_plugin", version="1")
+        with (
+            patch(
+                "core.views.import_module",
+                return_value=self.fake_plugin_settings(),
+            ),
+            patch("utils.setting_handler.save_plugin_setting") as save,
+        ):
+            response = self.post(
+                f"{self.plugin_settings_url(journal_id)}?return=core_manager_index",
+                {"scope_setting": "changed"},
+            )
+        return response, save
+
+    def test_plugin_settings_press_wide_denied_to_editor(self):
+        response, save = self.post_plugin_settings(0)
+        self.assertEqual(response.status_code, 404)
+        save.assert_not_called()
+
+    def test_plugin_settings_other_journal_denied(self):
+        response, save = self.post_plugin_settings(self.journal_two.pk)
+        self.assertEqual(response.status_code, 404)
+        save.assert_not_called()
+
+    def test_plugin_settings_current_journal_saves(self):
+        response, save = self.post_plugin_settings(self.journal_one.pk)
+        self.assertEqual(response.status_code, 302)
+        save.assert_called_once()
+
+    def test_plugin_settings_only_calls_listed_groups(self):
+        util_models.Plugin.objects.create(name="scope_test_plugin", version="1")
+        fake = self.fake_plugin_settings()
+        with patch("core.views.import_module", return_value=fake):
+            response = self.get(
+                self.plugin_settings_url(self.journal_one.pk, group="install")
+            )
+        self.assertEqual(response.status_code, 404)
+        fake.install.assert_not_called()
