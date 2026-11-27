@@ -38,6 +38,15 @@ class JanewayOIDCAB(OIDCAuthenticationBackend):
 
         return user
 
+    def verify_claims(self, claims):
+        # Accounts are matched by email, so refuse addresses the identity
+        # provider says it has not verified. Providers that do not send
+        # email_verified at all are still accepted.
+        email_verified = claims.get("email_verified")
+        if email_verified is False or str(email_verified).lower() == "false":
+            return False
+        return super().verify_claims(claims)
+
 
 def logout_url(request):
     return reverse("website_index")
