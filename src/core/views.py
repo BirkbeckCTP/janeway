@@ -24,7 +24,7 @@ from django.http import HttpResponse, QueryDict
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.sessions.models import Session
 from django.core.validators import validate_email
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
 from django.conf import settings as django_settings
 from django.views.decorators.http import require_POST
@@ -240,6 +240,18 @@ def user_login_orcid(request):
             )
             return redirect(request.site_type.auth_success_url(next_url=next_url))
 
+        except models.Account.MultipleObjectsReturned:
+            messages.add_message(
+                request,
+                messages.WARNING,
+                _(
+                    "More than one account is linked to this ORCID. "
+                    "Please log in with your email address and password, "
+                    "or contact us for help."
+                ),
+            )
+            return redirect(logic.reverse_with_next("core_login", next_url))
+
         except models.Account.DoesNotExist:
             # Lookup ORCID email addresses
             orcid_details = orcid.get_orcid_record_details(orcid_id)
@@ -404,12 +416,14 @@ def register(request, orcid_token=None):
     next_url = request.GET.get("next", "")
 
     if orcid_token:
-        token_obj = get_object_or_404(models.OrcidToken, token=orcid_token)
+        token_obj = get_object_or_404(
+            models.OrcidToken,
+            token=orcid_token,
+            expiry__gt=timezone.now(),
+        )
         orcid_details = orcid.get_orcid_record_details(token_obj.orcid)
         # we use the full orcid uri for display
         context["orcid"] = orcid_details["uri"]
-        # but we save only the orcid (not uri) in the db
-        initial["orcid"] = orcid_details["orcid"]
         initial["first_name"] = orcid_details.get("first_name", "")
         initial["last_name"] = orcid_details.get("last_name", "")
         if orcid_details.get("emails"):
@@ -435,6 +449,9 @@ def register(request, orcid_token=None):
         if form.is_valid():
             if token_obj:
                 new_user = form.save()
+                # Only the verified token sets the ORCID, never the POST data.
+                new_user.orcid = token_obj.orcid
+                new_user.save()
                 if new_user.orcid:
                     orcid_details = orcid.get_orcid_record_details(token_obj.orcid)
                     orcid_affils = orcid_details.get("affiliations", [])
@@ -1433,6 +1450,7 @@ def role(request, slug):
     return render(request, template, context)
 
 
+@require_POST
 @editor_user_required
 def role_action(request, slug, user_id, action):
     """
@@ -1445,6 +1463,9 @@ def role_action(request, slug, user_id, action):
     """
     user = get_object_or_404(models.Account, pk=user_id)
     role_obj = get_object_or_404(models.Role, slug=slug)
+
+    if slug == "journal-manager" and not request.user.is_staff:
+        raise PermissionDenied
 
     if action == "add":
         user.add_account_role(role_slug=slug, journal=request.journal)
@@ -1501,7 +1522,11 @@ def add_user(request):
             if request.journal:
                 new_user.add_account_role("author", request.journal)
 
-            if role and request.journal:
+            if (
+                role
+                and request.journal
+                and (role != "journal-manager" or request.user.is_staff)
+            ):
                 new_user.add_account_role(role, request.journal)
 
             form = forms.EditAccountForm(request.POST, request.FILES, instance=new_user)
@@ -1541,6 +1566,14 @@ def user_edit(request, user_id):
     user = get_object_or_404(models.Account, pk=user_id)
     if (user.is_superuser and not request.user.is_superuser) or (
         user.is_staff and not request.user.is_staff
+    ):
+        deny_access(request, "You cannot edit this account.")
+    if not request.user.is_staff and not (
+        request.journal
+        and models.AccountRole.objects.filter(
+            user=user,
+            journal=request.journal,
+        ).exists()
     ):
         deny_access(request, "You cannot edit this account.")
     form = forms.EditAccountForm(instance=user)
@@ -3126,9 +3159,18 @@ class BaseUserList(GenericFacetedListView):
         return context
 
     def post(self, request, *args, **kwargs):
+        is_staff = request.user.is_staff
+        if not is_staff and not request.journal:
+            raise PermissionDenied
         if "remove_accountrole" in request.POST:
-            accountrole = core_models.AccountRole.objects.get(
-                pk=request.POST.get("remove_accountrole")
+            accountroles = core_models.AccountRole.objects.all()
+            if not is_staff:
+                accountroles = accountroles.filter(
+                    journal=request.journal,
+                ).exclude(role__slug="journal-manager")
+            accountrole = get_object_or_404(
+                accountroles,
+                pk=request.POST.get("remove_accountrole"),
             )
             message = (
                 f"{accountrole.role} role removed "
@@ -3138,6 +3180,13 @@ class BaseUserList(GenericFacetedListView):
             messages.success(request, message)
         elif "role" in request.POST:
             form = forms.AccountRoleForm(request.POST)
+            if not is_staff:
+                form.fields["journal"].queryset = journal_models.Journal.objects.filter(
+                    pk=request.journal.pk,
+                )
+                form.fields["role"].queryset = models.Role.objects.exclude(
+                    slug__in=["journal-manager", "reader"],
+                )
             if form.is_valid():
                 accountrole = form.save()
                 message = (
