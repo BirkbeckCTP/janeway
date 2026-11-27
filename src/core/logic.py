@@ -831,6 +831,11 @@ def handle_email_change(request, email_address, next_url=""):
     request.user.confirmation_code = uuid.uuid4()
     request.user.clean()
     request.user.save()
+    # Reset links sent to the old address must not work for the new one.
+    models.PasswordResetToken.objects.filter(
+        account=request.user,
+        expired=False,
+    ).update(expired=True)
 
     core_confirm_account_url = get_confirm_account_url(
         request,
@@ -874,6 +879,14 @@ def handle_add_users_to_role(users, role, request):
 
     if not role:
         messages.add_message(request, messages.WARNING, "No role selected.")
+
+    if role.slug == "journal-manager" and not request.user.is_staff:
+        messages.add_message(
+            request,
+            messages.WARNING,
+            "Only staff can add users to the journal manager role.",
+        )
+        return
 
     for user in users:
         user.add_account_role(role.slug, request.journal)

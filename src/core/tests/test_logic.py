@@ -104,3 +104,20 @@ class TestLogic(TestCase):
                 addressee__email=new_email,
             ).exists(),
         )
+
+    def test_handle_email_change_expires_reset_tokens(self):
+        from core import models as core_models
+
+        user = helpers.create_user("emailchange-token@example.org", is_active=True)
+        reset_token = core_models.PasswordResetToken.objects.create(account=user)
+        request = helpers.get_request(
+            press=self.press,
+            journal=self.journal_one,
+            user=user,
+        )
+        request.session = SessionStore()
+
+        logic.handle_email_change(request, "changed-token@example.org")
+
+        reset_token.refresh_from_db()
+        self.assertTrue(reset_token.expired)

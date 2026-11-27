@@ -1157,3 +1157,351 @@ class UserEditPermissionTests(TestCase):
         other_staff.refresh_from_db()
         self.assertEqual(response.status_code, 302)
         self.assertEqual(other_staff.email, "new@example.com")
+
+
+@override_settings(URL_CONFIG="domain")
+class RoleManagementTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        helpers.create_roles(["editor", "author", "reviewer", "journal-manager"])
+        cls.editor = helpers.create_user(
+            "role-editor@example.com",
+            roles=["editor"],
+            journal=cls.journal_one,
+            is_active=True,
+        )
+        cls.staff_member = helpers.create_user(
+            "role-staff@example.com",
+            is_staff=True,
+            is_active=True,
+        )
+        cls.author = helpers.create_user(
+            "role-author@example.com",
+            roles=["author"],
+            journal=cls.journal_one,
+            is_active=True,
+        )
+        cls.other_journal_user = helpers.create_user(
+            "role-other@example.com",
+            roles=["author"],
+            journal=cls.journal_two,
+            is_active=True,
+        )
+        cls.reviewer_role = core_models.Role.objects.get(slug="reviewer")
+        cls.manager_role = core_models.Role.objects.get(slug="journal-manager")
+
+    def has_role(self, user, journal, role):
+        return core_models.AccountRole.objects.filter(
+            user=user,
+            journal=journal,
+            role=role,
+        ).exists()
+
+    def post_user_list(self, data):
+        self.client.force_login(self.editor)
+        return self.client.post(
+            reverse("journal_users"),
+            data,
+            SERVER_NAME=self.journal_one.domain,
+        )
+
+    def test_editor_can_add_role_on_current_journal(self):
+        self.post_user_list(
+            {
+                "user": self.author.pk,
+                "role": self.reviewer_role.pk,
+                "journal": self.journal_one.pk,
+            }
+        )
+        self.assertTrue(
+            self.has_role(self.author, self.journal_one, self.reviewer_role)
+        )
+
+    def test_editor_cannot_add_role_on_other_journal(self):
+        self.post_user_list(
+            {
+                "user": self.author.pk,
+                "role": self.reviewer_role.pk,
+                "journal": self.journal_two.pk,
+            }
+        )
+        self.assertFalse(
+            self.has_role(self.author, self.journal_two, self.reviewer_role)
+        )
+
+    def test_editor_cannot_add_journal_manager_from_user_list(self):
+        self.post_user_list(
+            {
+                "user": self.author.pk,
+                "role": self.manager_role.pk,
+                "journal": self.journal_one.pk,
+            }
+        )
+        self.assertFalse(
+            self.has_role(self.author, self.journal_one, self.manager_role)
+        )
+
+    def test_editor_cannot_remove_role_on_other_journal(self):
+        accountrole = core_models.AccountRole.objects.get(
+            user=self.other_journal_user,
+            journal=self.journal_two,
+        )
+        response = self.post_user_list({"remove_accountrole": accountrole.pk})
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            core_models.AccountRole.objects.filter(pk=accountrole.pk).exists()
+        )
+
+    def test_editor_cannot_remove_journal_manager_from_user_list(self):
+        accountrole = core_models.AccountRole.objects.create(
+            user=self.author,
+            journal=self.journal_one,
+            role=self.manager_role,
+        )
+        self.post_user_list({"remove_accountrole": accountrole.pk})
+        self.assertTrue(
+            core_models.AccountRole.objects.filter(pk=accountrole.pk).exists()
+        )
+
+    def test_staff_can_add_role_on_any_journal_from_press_list(self):
+        self.client.force_login(self.staff_member)
+        self.client.post(
+            reverse("press_all_users"),
+            {
+                "user": self.author.pk,
+                "role": self.manager_role.pk,
+                "journal": self.journal_two.pk,
+            },
+            SERVER_NAME=self.press.domain,
+        )
+        self.assertTrue(self.has_role(self.author, self.journal_two, self.manager_role))
+
+    def role_action_url(self, slug, user, action):
+        return reverse(
+            "core_manager_role_action",
+            kwargs={"slug": slug, "user_id": user.pk, "action": action},
+        )
+
+    def test_role_action_refuses_get(self):
+        self.client.force_login(self.editor)
+        response = self.client.get(
+            self.role_action_url("reviewer", self.author, "add"),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(
+            self.has_role(self.author, self.journal_one, self.reviewer_role)
+        )
+
+    def test_role_action_post_adds_role(self):
+        self.client.force_login(self.editor)
+        self.client.post(
+            self.role_action_url("reviewer", self.author, "add"),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertTrue(
+            self.has_role(self.author, self.journal_one, self.reviewer_role)
+        )
+
+    def test_editor_cannot_add_journal_manager_with_role_action(self):
+        self.client.force_login(self.editor)
+        response = self.client.post(
+            self.role_action_url("journal-manager", self.author, "add"),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            self.has_role(self.author, self.journal_one, self.manager_role)
+        )
+
+    def test_role_page_removes_role_with_post_form(self):
+        core_models.AccountRole.objects.create(
+            user=self.author,
+            journal=self.journal_one,
+            role=self.reviewer_role,
+        )
+        self.client.force_login(self.editor)
+        response = self.client.get(
+            reverse("core_manager_role", kwargs={"slug": "reviewer"}),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertContains(
+            response,
+            f'<form method="POST" action="'
+            f'{self.role_action_url("reviewer", self.author, "remove")}">',
+        )
+
+    def test_editor_cannot_add_journal_manager_with_users_page(self):
+        self.client.force_login(self.editor)
+        self.client.post(
+            reverse("core_manager_users"),
+            {"users": [self.author.pk], "role": self.manager_role.pk},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertFalse(
+            self.has_role(self.author, self.journal_one, self.manager_role)
+        )
+
+    def test_staff_can_add_journal_manager_with_users_page(self):
+        self.client.force_login(self.staff_member)
+        self.client.post(
+            reverse("core_manager_users"),
+            {"users": [self.author.pk], "role": self.manager_role.pk},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertTrue(self.has_role(self.author, self.journal_one, self.manager_role))
+
+    def test_editor_cannot_add_journal_manager_with_add_user(self):
+        self.client.force_login(self.editor)
+        self.client.post(
+            reverse("core_add_user") + "?role=journal-manager",
+            {
+                "email": "new-manager@example.com",
+                "is_active": "True",
+                "password_1": "qsX1roLama3ADotEopfq",
+                "password_2": "qsX1roLama3ADotEopfq",
+                "first_name": "New",
+                "last_name": "Manager",
+                "enable_public_profile": "False",
+            },
+            SERVER_NAME=self.journal_one.domain,
+        )
+        new_user = core_models.Account.objects.get(email="new-manager@example.com")
+        self.assertTrue(
+            self.has_role(
+                new_user,
+                self.journal_one,
+                core_models.Role.objects.get(slug="author"),
+            )
+        )
+        self.assertFalse(self.has_role(new_user, self.journal_one, self.manager_role))
+
+    def test_editor_cannot_edit_user_without_role_on_journal(self):
+        self.client.force_login(self.editor)
+        response = self.client.post(
+            reverse("core_user_edit", kwargs={"user_id": self.other_journal_user.pk}),
+            {
+                "email": "changed-other@example.com",
+                "is_active": "True",
+                "first_name": "First",
+                "last_name": "Last",
+                "enable_public_profile": "False",
+            },
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.other_journal_user.refresh_from_db()
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.other_journal_user.email, "role-other@example.com")
+
+
+@override_settings(URL_CONFIG="domain")
+class AccountIdentityTests(CoreViewTestsWithData):
+    def test_profile_form_does_not_change_orcid(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("core_edit_profile"),
+            {
+                "first_name": "First",
+                "last_name": "Last",
+                "orcid": "0000-0002-1825-0097",
+                "enable_public_profile": "False",
+                "edit_profile": "",
+            },
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.orcid, self.user_orcid_uri)
+
+    def test_profile_page_shows_orcid_read_only(self):
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("core_edit_profile"),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.user_orcid_uri)
+        self.assertNotContains(response, 'name="orcid"')
+
+    @patch("core.views.logic.password_policy_check")
+    @override_settings(CAPTCHA_TYPE="")
+    def test_register_ignores_posted_orcid(self, password_check):
+        password_check.return_value = None
+        self.client.post(
+            "/register/step/1/",
+            {
+                "email": "posted-orcid@example.org",
+                "password_1": "qsX1roLama3ADotEopfq",
+                "password_2": "qsX1roLama3ADotEopfq",
+                "first_name": "New",
+                "last_name": "User",
+                "orcid": "0000-0002-1825-0097",
+            },
+            SERVER_NAME=self.journal_one.domain,
+        )
+        new_user = core_models.Account.objects.get(email="posted-orcid@example.org")
+        self.assertFalse(new_user.orcid)
+
+    @patch("core.views.orcid.get_orcid_record_details")
+    @patch("core.views.logic.password_policy_check")
+    @override_settings(CAPTCHA_TYPE="", ENABLE_ORCID=True)
+    def test_register_with_token_uses_token_orcid(
+        self, password_check, get_orcid_details
+    ):
+        password_check.return_value = None
+        get_orcid_details.return_value = {
+            "first_name": "New",
+            "last_name": "User",
+            "emails": ["token-orcid@example.org"],
+            "orcid": self.user_orcid,
+            "uri": self.user_orcid_uri,
+        }
+        token = core_models.OrcidToken.objects.create(orcid="0000-0003-1111-2222")
+        self.client.post(
+            f"/register/step/1/{token.token}/",
+            {
+                "email": "token-orcid@example.org",
+                "password_1": "qsX1roLama3ADotEopfq",
+                "password_2": "qsX1roLama3ADotEopfq",
+                "first_name": "New",
+                "last_name": "User",
+                "orcid": "0000-0002-1825-0097",
+            },
+            SERVER_NAME=self.journal_one.domain,
+        )
+        new_user = core_models.Account.objects.get(email="token-orcid@example.org")
+        self.assertEqual(new_user.orcid, "0000-0003-1111-2222")
+
+    @patch("core.views.orcid.get_orcid_record_details")
+    @override_settings(ENABLE_ORCID=True)
+    def test_register_refuses_expired_orcid_token(self, get_orcid_details):
+        get_orcid_details.return_value = {"orcid": self.user_orcid, "uri": ""}
+        token = core_models.OrcidToken.objects.create(
+            orcid=self.user_orcid,
+            expiry=timezone.now() - timezone.timedelta(minutes=1),
+        )
+        response = self.client.get(
+            f"/register/step/1/{token.token}/",
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 404)
+
+    @patch("core.views.orcid.retrieve_tokens")
+    @override_settings(ENABLE_ORCID=True)
+    def test_orcid_login_with_duplicate_accounts_does_not_log_in(self, retrieve_tokens):
+        helpers.create_user(
+            "duplicate-orcid@example.org",
+            is_active=True,
+            orcid=self.user_orcid_uri,
+        )
+        retrieve_tokens.return_value = self.user_orcid_uri
+        response = self.client.get(
+            "/login/orcid/",
+            {"code": "12345", "state": self.state_login},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+        self.assertNotIn("_auth_user_id", self.client.session)

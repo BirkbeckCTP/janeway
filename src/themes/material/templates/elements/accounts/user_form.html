@@ -45,7 +45,7 @@
         {% bootstrap_field form.facebook %}
     </div>
     <div class="col m4">
-        {% bootstrap_field form.orcid %}
+        <p><strong>{% trans "ORCID" %}</strong><br>{{ form.instance.orcid|default:"" }}</p>
     </div>
 </div>
 <div class="row">
