@@ -2943,23 +2943,25 @@ def edit_review_form(request, form_id, element_id=None):
     :param element_id: Element PK, optional
     :return: HttpResponse or HttpRedirect
     """
-    edit_form = get_object_or_404(models.ReviewForm, pk=form_id)
+    edit_form = get_object_or_404(
+        models.ReviewForm,
+        pk=form_id,
+        journal=request.journal,
+    )
 
     form = forms.NewForm(instance=edit_form)
     element_form = forms.ElementForm()
     element, modal = None, None
 
     if element_id:
-        element = get_object_or_404(models.ReviewFormElement, pk=element_id)
+        element = get_object_or_404(edit_form.elements, pk=element_id)
         modal = "element"
         element_form = forms.ElementForm(instance=element)
 
     if request.POST:
         if "delete" in request.POST:
             delete_id = request.POST.get("delete")
-            element_to_delete = get_object_or_404(
-                models.ReviewFormElement, pk=delete_id
-            )
+            element_to_delete = get_object_or_404(edit_form.elements, pk=delete_id)
             element_to_delete.delete()
             return redirect(
                 reverse("edit_review_form", kwargs={"form_id": edit_form.pk})
@@ -3003,7 +3005,11 @@ def edit_review_form(request, form_id, element_id=None):
 @senior_editor_user_required
 def preview_form(request, form_id):
     """Displays a preview of a review form."""
-    form = get_object_or_404(models.ReviewForm, pk=form_id)
+    form = get_object_or_404(
+        models.ReviewForm,
+        pk=form_id,
+        journal=request.journal,
+    )
     generated_form = forms.GeneratedForm(preview=form)
     recommendation_disabled = setting_handler.get_setting(
         "general",
