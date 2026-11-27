@@ -221,10 +221,7 @@ class CoreTests(TestCase):
         self.assertContains(response, "campbell@evu.edu")
         self.assertNotContains(response, "Register with ORCiD")
         self.assertContains(response, "http://sandbox.orcid.org/0000-0000-0000-0000")
-        self.assertContains(
-            response,
-            '<input type="hidden" name="orcid" value="0000-0000-0000-0000" id="id_orcid">',
-        )
+        self.assertNotContains(response, 'name="orcid"')
 
         response = self.client.post(
             register_url,
