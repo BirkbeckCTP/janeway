@@ -166,6 +166,18 @@ COMPILED_ORCID_REGEX = re.compile(
 )
 
 
+def orcid_lookup_values(orcid_id):
+    """
+    Returns the forms an ORCID iD may be stored in (bare iD or URI),
+    for exact-match lookups.
+    """
+    return [
+        orcid_id,
+        f"https://orcid.org/{orcid_id}",
+        f"http://orcid.org/{orcid_id}",
+    ]
+
+
 def validate_orcid(orcid):
     if not COMPILED_ORCID_REGEX.match(orcid):
         raise ValidationError(f"{orcid} is not a valid ORCID")

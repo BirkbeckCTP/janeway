@@ -58,7 +58,7 @@ from review import models as review_models
 from repository import models as repository_models
 from utils.function_cache import cache, site_cache
 from utils.logger import get_logger
-from utils.orcid import validate_orcid, COMPILED_ORCID_REGEX
+from utils.orcid import validate_orcid, COMPILED_ORCID_REGEX, orcid_lookup_values
 from utils.forms import plain_text_validator
 from journal import models as journal_models
 from review.const import (
@@ -2932,23 +2932,19 @@ class FrozenAuthor(AbstractLastModifiedModel):
         Assumes orcid is cleaned to 16-digit ID, not the URI form.
         """
         created = False
-        try:
-            author = cls.objects.get(
-                models.Q(article=article)
-                & (
-                    models.Q(frozen_orcid=orcid)
-                    | models.Q(author__orcid__contains=orcid)
-                )
+        orcid_values = orcid_lookup_values(orcid)
+        author = cls.objects.filter(
+            models.Q(article=article)
+            & (models.Q(frozen_orcid=orcid) | models.Q(author__orcid__in=orcid_values))
+        ).first()
+        if not author:
+            accounts = core_models.Account.objects.filter(
+                orcid__in=orcid_values,
             )
-        except cls.DoesNotExist:
-            try:
-                account = core_models.Account.objects.get(
-                    orcid__contains=orcid,
-                )
-                author = account.snapshot_as_author(article)
+            # Several accounts with the same ORCID are ambiguous: link none.
+            if accounts.count() == 1:
+                author = accounts.first().snapshot_as_author(article)
                 created = True
-            except core_models.Account.DoesNotExist:
-                author = None
 
         return author, created
 
