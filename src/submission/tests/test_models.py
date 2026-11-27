@@ -40,6 +40,50 @@ class FrozenAuthorModelTests(TestCase):
         )
 
 
+class FrozenAuthorOrcidLookupTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        helpers.create_roles(["author"])
+        cls.article = helpers.create_article(cls.journal_one)
+        cls.orcid = "0000-0002-1825-0097"
+
+    def test_orcid_lookup_ignores_partial_match(self):
+        helpers.create_user("partial-orcid@example.org", orcid=f"x{self.orcid}")
+        author, created = models.FrozenAuthor.get_or_snapshot_if_orcid_found(
+            self.orcid,
+            self.article,
+        )
+        self.assertIsNone(author)
+        self.assertFalse(created)
+
+    def test_orcid_lookup_matches_uri_form(self):
+        account = helpers.create_user(
+            "uri-orcid@example.org",
+            orcid=f"https://orcid.org/{self.orcid}",
+        )
+        author, created = models.FrozenAuthor.get_or_snapshot_if_orcid_found(
+            self.orcid,
+            self.article,
+        )
+        self.assertEqual(author.author, account)
+        self.assertTrue(created)
+
+    def test_orcid_lookup_with_duplicate_accounts_links_none(self):
+        helpers.create_user("dup-orcid-one@example.org", orcid=self.orcid)
+        helpers.create_user(
+            "dup-orcid-two@example.org",
+            orcid=f"https://orcid.org/{self.orcid}",
+        )
+        author, created = models.FrozenAuthor.get_or_snapshot_if_orcid_found(
+            self.orcid,
+            self.article,
+        )
+        self.assertIsNone(author)
+        self.assertFalse(created)
+
+
 class CreditRecordTests(TestCase):
     @classmethod
     def setUpTestData(cls):
