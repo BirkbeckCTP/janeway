@@ -48,7 +48,7 @@ def parse_mailgun_webhook(post):
 def verify_webhook(token, timestamp, signature):
     if not (token and timestamp and signature):
         return False
-    api_key = settings.MAILGUN_ACCESS_KEY.encode("utf-8")
+    api_key = settings.MAILGUN_WEBHOOK_SIGNING_KEY.encode("utf-8")
 
     hmac_digest = hmac.new(
         key=api_key,

@@ -21,7 +21,7 @@ def mailgun_webhook(request):
     :return: HttpResponse
     """
 
-    if settings.MAILGUN_ACCESS_KEY and not logic.verify_webhook(
+    if settings.MAILGUN_WEBHOOK_SIGNING_KEY and not logic.verify_webhook(
         request.POST.get("token"),
         request.POST.get("timestamp"),
         request.POST.get("signature"),

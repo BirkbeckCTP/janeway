@@ -1770,14 +1770,18 @@ class MailgunWebhookSignatureTests(TestCase):
             },
         )
 
-    @override_settings(MAILGUN_ACCESS_KEY="key-test")
+    @override_settings(MAILGUN_WEBHOOK_SIGNING_KEY="key-test")
     def test_valid_signature_accepted(self):
         self.assertEqual(self.post().status_code, 200)
         self.log_entry.refresh_from_db()
         self.assertEqual(self.log_entry.message_status, "delivered")
 
-    @override_settings(MAILGUN_ACCESS_KEY="key-test")
+    @override_settings(MAILGUN_WEBHOOK_SIGNING_KEY="key-test")
     def test_bad_signature_rejected(self):
         self.assertEqual(self.post(signature_key="wrong").status_code, 403)
         self.log_entry.refresh_from_db()
         self.assertEqual(self.log_entry.message_status, "sent")
+
+    @override_settings(MAILGUN_ACCESS_KEY="key-test", MAILGUN_WEBHOOK_SIGNING_KEY="")
+    def test_unsigned_accepted_without_signing_key(self):
+        self.assertEqual(self.post(signature_key="wrong").status_code, 200)
