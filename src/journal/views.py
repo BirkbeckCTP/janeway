@@ -1415,7 +1415,7 @@ def manage_issues(request, issue_id=None, event=None):
     )
 
     if issue_id:
-        issue = get_object_or_404(models.Issue, pk=issue_id)
+        issue = get_object_or_404(models.Issue, pk=issue_id, journal=request.journal)
         form = issue_forms.NewIssue(instance=issue, journal=issue.journal)
         galley_form = issue_forms.IssueGalleyForm()
         sort_form = issue_forms.SortForm()
@@ -1423,8 +1423,8 @@ def manage_issues(request, issue_id=None, event=None):
             modal = "issue"
         if event == "delete":
             modal = "deleteme"
-        if event == "remove":
-            article_id = request.GET.get("article")
+        if event == "remove" and request.method == "POST":
+            article_id = request.POST.get("article")
             article = get_object_or_404(
                 submission_models.Article, pk=article_id, pk__in=issue.article_pks
             )
@@ -1433,7 +1433,11 @@ def manage_issues(request, issue_id=None, event=None):
 
     if request.POST:
         if "make_current" in request.POST:
-            issue = models.Issue.objects.get(id=request.POST["make_current"])
+            issue = get_object_or_404(
+                models.Issue,
+                pk=request.POST["make_current"],
+                journal=request.journal,
+            )
 
             if issue.is_published():
                 request.journal.current_issue = issue
@@ -1536,7 +1540,7 @@ def manage_issue_display(request):
 
 @editor_user_required
 def issue_galley(request, issue_id, delete=False):
-    issue = get_object_or_404(models.Issue, pk=issue_id)
+    issue = get_object_or_404(models.Issue, pk=issue_id, journal=request.journal)
 
     if request.method == "POST":
         form = issue_forms.IssueGalleyForm(request.POST, request.FILES)
@@ -1770,6 +1774,7 @@ def remove_issue_editor(request, issue_id):
             try:
                 models.IssueEditor.objects.get(
                     pk=issue_editor_id,
+                    issue=issue,
                 ).delete()
                 messages.add_message(
                     request,
@@ -1954,7 +1959,10 @@ def manage_archive_article(request, article_id):
 
         if "delete_note" in request.POST:
             note_id = int(request.POST["delete_note"])
-            publisher_note = submission_models.PublisherNote.objects.get(pk=note_id)
+            publisher_note = get_object_or_404(
+                article.publisher_notes,
+                pk=note_id,
+            )
             publisher_note.delete()
 
         if "add_publisher_note" in request.POST:
@@ -1969,7 +1977,7 @@ def manage_archive_article(request, article_id):
 
         if "save_publisher_note" in request.POST:
             note_id = int(request.POST["save_publisher_note"])
-            pn = submission_models.PublisherNote.objects.get(pk=note_id)
+            pn = get_object_or_404(article.publisher_notes, pk=note_id)
             pn_form = submission_forms.PublisherNoteForm(data=request.POST, instance=pn)
             pn_form.save()
 
