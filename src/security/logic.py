@@ -5,15 +5,26 @@ __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 from core import models as core_models
 from production import models as production_models
 from proofing import models as proofing_models
+from repository import models as repository_models
 from submission import models as submission_models
 from utils import setting_handler
 
 
 # Higher ranks can act on lower and equal ones. Superusers and staff rank
-# above every journal role.
-ROLE_RANKS = {"editor": 1, "journal-manager": 2}
-STAFF_RANK = 3
-SUPERUSER_RANK = 4
+# above every journal role. Roles not listed (author, reviewer, reader)
+# have no rank.
+ROLE_RANKS = {
+    "copyeditor": 1,
+    "typesetter": 1,
+    "proofreader": 1,
+    "proofing-manager": 1,
+    "production": 1,
+    "section-editor": 1,
+    "editor": 2,
+    "journal-manager": 3,
+}
+STAFF_RANK = 4
+SUPERUSER_RANK = 5
 
 
 def rank(user, journal=None):
@@ -48,6 +59,9 @@ def check_hierarchy(me, them, journal=None):
         return False
     if me.is_staff or me.is_superuser:
         return True
+    # Repository managers belong to another site, so only staff reach them.
+    if repository_models.Repository.objects.filter(managers=them).exists():
+        return False
     their_journals = set(
         core_models.AccountRole.objects.filter(
             user=them,

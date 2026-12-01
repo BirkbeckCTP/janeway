@@ -9,7 +9,7 @@ class RoleHierarchyTests(TestCase):
     def setUpTestData(cls):
         cls.press = helpers.create_press()
         cls.journal_one, cls.journal_two = helpers.create_journals()
-        helpers.create_roles(["editor", "author", "journal-manager"])
+        helpers.create_roles(["editor", "author", "journal-manager", "section-editor"])
         cls.superuser = helpers.create_user(
             "hierarchy-super@example.org", is_superuser=True, is_staff=True
         )
@@ -48,6 +48,25 @@ class RoleHierarchyTests(TestCase):
             journal=cls.journal_one,
         )
         cls.editor_elsewhere.add_account_role("editor", cls.journal_two)
+        cls.section_editor = helpers.create_user(
+            "hierarchy-section-editor@example.org",
+            roles=["section-editor"],
+            journal=cls.journal_one,
+        )
+        cls.section_editor_elsewhere = helpers.create_user(
+            "hierarchy-section-editor-elsewhere@example.org",
+            roles=["author"],
+            journal=cls.journal_one,
+        )
+        cls.section_editor_elsewhere.add_account_role("section-editor", cls.journal_two)
+        cls.repository_manager = helpers.create_user(
+            "hierarchy-repo-manager@example.org",
+            roles=["author"],
+            journal=cls.journal_one,
+        )
+        cls.repository, _ = helpers.create_repository(
+            cls.press, [cls.repository_manager], [], domain="hierarchy-repo.example.org"
+        )
 
     def check(self, me, them):
         return logic.check_hierarchy(me, them, self.journal_one)
@@ -88,6 +107,26 @@ class RoleHierarchyTests(TestCase):
 
     def test_staff_can_act_on_editor_of_another_journal(self):
         self.assertTrue(self.check(self.staff, self.editor_elsewhere))
+
+    def test_editor_can_act_on_section_editor(self):
+        self.assertTrue(self.check(self.editor, self.section_editor))
+
+    def test_editor_cannot_act_on_section_editor_of_another_journal(self):
+        self.assertFalse(self.check(self.editor, self.section_editor_elsewhere))
+
+    def test_editor_cannot_act_on_repository_manager(self):
+        self.assertFalse(self.check(self.editor, self.repository_manager))
+
+    def test_manager_cannot_act_on_repository_manager(self):
+        self.assertFalse(self.check(self.manager, self.repository_manager))
+
+    def test_staff_can_act_on_repository_manager(self):
+        self.assertTrue(self.check(self.staff, self.repository_manager))
+
+    def test_section_editor_cannot_grant_editor(self):
+        self.assertFalse(
+            logic.can_grant_role(self.section_editor, "editor", self.journal_one)
+        )
 
     def test_editor_role_elsewhere_does_not_count(self):
         self.assertFalse(
