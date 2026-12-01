@@ -357,8 +357,9 @@ def merge_users(request):
             messages.add_message(
                 request,
                 messages.ERROR,
-                "Can't find users with ids %d, %d" % (from_id, to_id),
+                "Can't find users with ids %s, %s" % (from_id, to_id),
             )
+            return redirect(reverse("merge_users"))
         if not (
             security_logic.check_hierarchy(request.user, from_acc)
             and security_logic.check_hierarchy(request.user, to_acc)
