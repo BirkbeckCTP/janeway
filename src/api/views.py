@@ -16,6 +16,7 @@ from rest_framework import permissions
 
 from api import serializers, permissions as api_permissions
 from core import models as core_models
+from security import logic as security_logic
 from submission import models as submission_models
 from journal import models as journal_models
 from repository import models as repository_models
@@ -79,7 +80,9 @@ class AccountRoleViewSet(viewsets.ModelViewSet):
         return account_roles.filter(journal=self.request.journal)
 
     def perform_destroy(self, instance):
-        if instance.role.slug == "journal-manager" and not self.request.user.is_staff:
+        if not security_logic.can_grant_role(
+            self.request.user, instance.role.slug, instance.journal
+        ):
             raise PermissionDenied("You cannot remove that role via the API.")
         instance.delete()
 

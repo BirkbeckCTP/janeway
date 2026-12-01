@@ -32,6 +32,7 @@ from submission import models as submission_models
 from comms import models as comms_models
 from utils import shared, logic as utils_logic
 from utils.logger import get_logger
+from security import logic as security_logic
 
 logger = get_logger(__name__)
 
@@ -880,11 +881,11 @@ def handle_add_users_to_role(users, role, request):
     if not role:
         messages.add_message(request, messages.WARNING, "No role selected.")
 
-    if role.slug == "journal-manager" and not request.user.is_staff:
+    if not security_logic.can_grant_role(request.user, role.slug, request.journal):
         messages.add_message(
             request,
             messages.WARNING,
-            "Only staff can add users to the journal manager role.",
+            "You cannot add users to that role.",
         )
         return
 

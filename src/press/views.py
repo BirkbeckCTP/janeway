@@ -28,6 +28,7 @@ from journal import (
     forms as journal_forms,
 )
 from press import models as press_models, forms, decorators
+from security import logic as security_logic
 from security.decorators import deny_access, press_only
 from submission import models as submission_models
 from utils import install, logger, setting_handler
@@ -358,10 +359,11 @@ def merge_users(request):
                 messages.ERROR,
                 "Can't find users with ids %d, %d" % (from_id, to_id),
             )
-        if (
-            from_acc.is_superuser or to_acc.is_superuser
-        ) and not request.user.is_superuser:
-            deny_access(request, "Only superusers can merge superuser accounts.")
+        if not (
+            security_logic.check_hierarchy(request.user, from_acc)
+            and security_logic.check_hierarchy(request.user, to_acc)
+        ):
+            deny_access(request, "You cannot merge these accounts.")
         merge_models(from_acc, to_acc)
         messages.add_message(
             request,
