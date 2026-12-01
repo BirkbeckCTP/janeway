@@ -42,6 +42,12 @@ class RoleHierarchyTests(TestCase):
             journal=cls.journal_one,
         )
         cls.manager_elsewhere.add_account_role("journal-manager", cls.journal_two)
+        cls.editor_elsewhere = helpers.create_user(
+            "hierarchy-editor-elsewhere@example.org",
+            roles=["author"],
+            journal=cls.journal_one,
+        )
+        cls.editor_elsewhere.add_account_role("editor", cls.journal_two)
 
     def check(self, me, them):
         return logic.check_hierarchy(me, them, self.journal_one)
@@ -69,6 +75,19 @@ class RoleHierarchyTests(TestCase):
 
     def test_editor_cannot_act_on_manager_of_another_journal(self):
         self.assertFalse(self.check(self.editor, self.manager_elsewhere))
+
+    def test_editor_cannot_act_on_editor_of_another_journal(self):
+        self.assertFalse(self.check(self.editor, self.editor_elsewhere))
+
+    def test_manager_cannot_act_on_editor_of_another_journal(self):
+        self.assertFalse(self.check(self.manager, self.editor_elsewhere))
+
+    def test_editor_of_both_journals_can_act_on_editor_elsewhere(self):
+        self.editor.add_account_role("editor", self.journal_two)
+        self.assertTrue(self.check(self.editor, self.editor_elsewhere))
+
+    def test_staff_can_act_on_editor_of_another_journal(self):
+        self.assertTrue(self.check(self.staff, self.editor_elsewhere))
 
     def test_editor_role_elsewhere_does_not_count(self):
         self.assertFalse(
