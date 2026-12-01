@@ -1127,6 +1127,19 @@ class UserEditPermissionTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.author.email, "fixed@example.com")
 
+    def test_editor_cannot_edit_editor_of_another_journal(self):
+        other_editor = helpers.create_user(
+            "other-editor@example.com",
+            roles=["author"],
+            journal=self.journal_one,
+            is_active=True,
+        )
+        other_editor.add_account_role("editor", self.journal_two)
+        response = self.post_edit(self.editor, other_editor, "changed@example.com")
+        other_editor.refresh_from_db()
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(other_editor.email, "other-editor@example.com")
+
     def test_staff_cannot_edit_superuser(self):
         response = self.post_edit(
             self.staff_member, self.superuser, "changed@example.com"

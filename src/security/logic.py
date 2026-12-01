@@ -11,7 +11,7 @@ from utils import setting_handler
 
 # Higher ranks can act on lower and equal ones. Superusers and staff rank
 # above every journal role.
-ROLE_RANKS = {"journal-manager": 2, "editor": 1}
+ROLE_RANKS = {"editor": 1, "journal-manager": 2}
 STAFF_RANK = 3
 SUPERUSER_RANK = 4
 
@@ -39,11 +39,22 @@ def rank(user, journal=None):
 
 def check_hierarchy(me, them, journal=None):
     """
-    Whether me can act on them's account. me is ranked on the journal and
-    them on every journal, so a journal manager elsewhere stays out of
-    reach. This does not check that me may use the view at all.
+    Whether me can act on them's account. me must rank on the journal at
+    least as high as them ranks anywhere, and at least as high as them on
+    each journal where them has a ranked role. This does not check that me
+    may use the view at all.
     """
-    return rank(me, journal) >= rank(them)
+    if rank(me, journal) < rank(them):
+        return False
+    if me.is_staff or me.is_superuser:
+        return True
+    their_journals = set(
+        core_models.AccountRole.objects.filter(
+            user=them,
+            role__slug__in=ROLE_RANKS,
+        ).values_list("journal", flat=True)
+    )
+    return all(rank(me, j) >= rank(them, j) for j in their_journals)
 
 
 def roles_above(me, journal):
