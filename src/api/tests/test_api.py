@@ -159,6 +159,34 @@ class TestAccountAPIPermissions(TestCase):
         )
         self.assertEqual(response.status_code, 200)
 
+    def test_section_editor_search_finds_own_journal_accounts(self):
+        self.api_client.force_authenticate(user=self.section_editor)
+        response = self.api_client.get(
+            reverse("accounts-list"),
+            {"search": "editor@example.com"},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertContains(response, "editor@example.com")
+
+    def test_section_editor_search_hides_other_journal_accounts(self):
+        self.api_client.force_authenticate(user=self.section_editor)
+        response = self.api_client.get(
+            reverse("accounts-list"),
+            {"search": "manager-two@example.com"},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "manager-two@example.com")
+
+    def test_staff_search_finds_any_account(self):
+        self.api_client.force_authenticate(user=self.superuser)
+        response = self.api_client.get(
+            reverse("accounts-list"),
+            {"search": "manager-two@example.com"},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertContains(response, "manager-two@example.com")
+
     def test_editor_cannot_add_role_on_another_journal(self):
         self.api_client.force_authenticate(user=self.editor)
         response = self.api_client.post(
