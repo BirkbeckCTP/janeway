@@ -180,6 +180,43 @@ class TestTypesetting(TestCase):
                 func.called, "Security Error: Non priviledged user can manage file."
             )
 
+    def test_anonymous_user_cannot_manage_file(self):
+        func = Mock()
+        decorated_func = security.user_can_manage_file(func)
+        request = Mock(HttpRequest)
+        request.user = Mock(is_anonymous=True)
+        request.journal = self.journal_one
+        request.path = "/typesetting/file/"
+
+        response = decorated_func(request, file_id=self.private_file.pk)
+
+        self.assertFalse(func.called)
+        self.assertEqual(response.status_code, 302)
+
+    def test_anonymous_download_redirects_to_login(self):
+        url = reverse(
+            "typesetting_download_file",
+            kwargs={
+                "article_id": self.article_in_typesetting.pk,
+                "file_id": self.private_file.pk,
+            },
+        )
+        response = self.client.get(url, SERVER_NAME=self.journal_one.domain)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("core_login"), response["Location"])
+
+    def test_editor_of_another_journal_cannot_manage_file(self):
+        func = Mock()
+        decorated_func = security.user_can_manage_file(func)
+        other_editor = helpers.create_editor(
+            self.journal_two, email="typesetting-other-editor@example.org"
+        )
+        request = self.prepare_request_with_user(other_editor, self.journal_two)
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request, file_id=self.private_file.pk)
+        self.assertFalse(func.called)
+
     def test_good_user_can_preview_typesetting_article(self):
         func = Mock()
         kwargs = {"assignment_id": self.typesetting_assignment.pk}

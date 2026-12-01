@@ -151,6 +151,9 @@ def user_can_manage_file(func):
             pk=file_object_id,
         )
 
+        if request.user.is_anonymous:
+            return redirect("{0}?next={1}".format(reverse("core_login"), request.path))
+
         if can_manage_file(request, file_object):
             return func(request, *args, **kwargs)
 
@@ -164,21 +167,23 @@ def can_manage_file(request, file_object):
     Determines if a user can view and download a file in the Typesetting Plugin.
     """
     if request.user.is_anonymous:
-        return redirect("{0}?next={1}".format(reverse("core_login"), request.path))
+        return False
 
-    if request.user.is_staff or request.user.is_editor(request):
+    if request.user.is_staff:
         return True
 
-    if file_object.article_id:
-        # Check if there is a workflow log entry for the typesetting plugin.
-        if not core_models.WorkflowLog.objects.filter(
-            article__pk=file_object.article_id,
-            article__journal=request.journal,
-            element__element_name="typesetting",
-        ).exists():
-            return False
-    else:
-        # Files without article ids should not be downloadable here.
+    # Files without article ids, or from another journal, can't be managed here.
+    if not file_object.article_id or file_object.article.journal != request.journal:
+        return False
+
+    if request.user.is_editor(request):
+        return True
+
+    # Check if there is a workflow log entry for the typesetting plugin.
+    if not core_models.WorkflowLog.objects.filter(
+        article__pk=file_object.article_id,
+        element__element_name="typesetting",
+    ).exists():
         return False
 
     if request.user.is_production(request) or file_object.owner == request.user:
