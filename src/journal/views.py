@@ -1025,12 +1025,7 @@ def article_file_make_galley(request, article_id, file_id):
         is_galley=True,
     )
 
-    return_url = request.GET.get("return", "")
-    if not url_has_allowed_host_and_scheme(
-        return_url, allowed_hosts={request.get_host()}
-    ):
-        return_url = reverse("production_article", kwargs={"article_id": article_id})
-    return redirect(return_url)
+    return redirect(request.GET["return"])
 
 
 def identifier_figure(request, identifier_type, identifier, file_name):

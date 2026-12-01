@@ -208,6 +208,39 @@ class TestTypesetting(TestCase):
         with self.assertRaises(PermissionDenied):
             decorated_func(request, **kwargs)
 
+    def make_galley_url(self, article, file_object):
+        return "{}?return=/".format(
+            reverse(
+                "typesetting_article_file_make_galley",
+                kwargs={"article_id": article.pk, "file_id": file_object.pk},
+            )
+        )
+
+    def test_make_galley_rejects_article_from_another_journal(self):
+        other_article = helpers.create_article(self.journal_two)
+        other_file = core_models.File.objects.create(
+            article_id=other_article.pk,
+            original_filename="other.xml",
+            uuid_filename="other.xml",
+        )
+        self.client.force_login(self.editor)
+        response = self.client.get(
+            self.make_galley_url(other_article, other_file),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertIn(response.status_code, (403, 404))
+        self.assertFalse(other_article.galley_set.exists())
+
+    def test_make_galley_rejects_file_from_another_article(self):
+        self.client.force_login(self.editor)
+        galleys_before = self.active_article.galley_set.count()
+        response = self.client.get(
+            self.make_galley_url(self.active_article, self.galley_file),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.active_article.galley_set.count(), galleys_before)
+
     def test_archive_stage_hides_task(self):
         self.client.force_login(self.typesetter)
         response = self.client.get(reverse("typesetting_assignments"))
