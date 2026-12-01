@@ -2,10 +2,59 @@ __copyright__ = "Copyright 2017 Birkbeck, University of London"
 __author__ = "Martin Paul Eve & Andy Byers"
 __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
+from core import models as core_models
 from production import models as production_models
 from proofing import models as proofing_models
 from submission import models as submission_models
 from utils import setting_handler
+
+
+# Higher ranks can act on lower and equal ones. Superusers and staff rank
+# above every journal role.
+ROLE_RANKS = {"journal-manager": 2, "editor": 1}
+STAFF_RANK = 3
+SUPERUSER_RANK = 4
+
+
+def rank(user, journal=None):
+    """
+    A user's rank, from their highest role on the journal, or on any
+    journal when journal is None.
+    """
+    if user.is_superuser:
+        return SUPERUSER_RANK
+    if user.is_staff:
+        return STAFF_RANK
+    roles = core_models.AccountRole.objects.filter(
+        user=user,
+        role__slug__in=ROLE_RANKS,
+    )
+    if journal is not None:
+        roles = roles.filter(journal=journal)
+    return max(
+        (ROLE_RANKS[slug] for slug in roles.values_list("role__slug", flat=True)),
+        default=0,
+    )
+
+
+def check_hierarchy(me, them, journal=None):
+    """
+    Whether me can act on them's account. me is ranked on the journal and
+    them on every journal, so a journal manager elsewhere stays out of
+    reach. This does not check that me may use the view at all.
+    """
+    return rank(me, journal) >= rank(them)
+
+
+def roles_above(me, journal):
+    """Role slugs me ranks too low to grant or remove on the journal."""
+    my_rank = rank(me, journal)
+    return [slug for slug, role_rank in ROLE_RANKS.items() if role_rank > my_rank]
+
+
+def can_grant_role(me, role_slug, journal):
+    """Whether me can give or take away the role on the journal."""
+    return role_slug not in roles_above(me, journal)
 
 
 def can_edit_file(request, user, file_object, article):

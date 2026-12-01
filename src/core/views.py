@@ -39,6 +39,7 @@ from django.views import generic
 
 from core import models, forms, logic, workflow, files, models as core_models
 from core.model_utils import NotImplementedField, SafePaginator, search_model_admin
+from security import logic as security_logic
 from security.decorators import (
     editor_user_required,
     article_author_required,
@@ -1464,7 +1465,7 @@ def role_action(request, slug, user_id, action):
     user = get_object_or_404(models.Account, pk=user_id)
     role_obj = get_object_or_404(models.Role, slug=slug)
 
-    if slug == "journal-manager" and not request.user.is_staff:
+    if not security_logic.can_grant_role(request.user, slug, request.journal):
         raise PermissionDenied
 
     if action == "add":
@@ -1525,7 +1526,7 @@ def add_user(request):
             if (
                 role
                 and request.journal
-                and (role != "journal-manager" or request.user.is_staff)
+                and security_logic.can_grant_role(request.user, role, request.journal)
             ):
                 new_user.add_account_role(role, request.journal)
 
@@ -1564,9 +1565,7 @@ def user_edit(request, user_id):
     :return: HttpResponse object
     """
     user = get_object_or_404(models.Account, pk=user_id)
-    if (user.is_superuser and not request.user.is_superuser) or (
-        user.is_staff and not request.user.is_staff
-    ):
+    if not security_logic.check_hierarchy(request.user, user, request.journal):
         deny_access(request, "You cannot edit this account.")
     if not request.user.is_staff and not (
         request.journal
@@ -3167,7 +3166,11 @@ class BaseUserList(GenericFacetedListView):
             if not is_staff:
                 accountroles = accountroles.filter(
                     journal=request.journal,
-                ).exclude(role__slug="journal-manager")
+                ).exclude(
+                    role__slug__in=security_logic.roles_above(
+                        request.user, request.journal
+                    ),
+                )
             accountrole = get_object_or_404(
                 accountroles,
                 pk=request.POST.get("remove_accountrole"),
@@ -3185,7 +3188,8 @@ class BaseUserList(GenericFacetedListView):
                     pk=request.journal.pk,
                 )
                 form.fields["role"].queryset = models.Role.objects.exclude(
-                    slug__in=["journal-manager", "reader"],
+                    slug__in=["reader"]
+                    + security_logic.roles_above(request.user, request.journal),
                 )
             if form.is_valid():
                 accountrole = form.save()
