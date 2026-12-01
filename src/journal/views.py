@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import PermissionDenied
 from django.contrib.humanize.templatetags.humanize import naturaltime
 from django.templatetags.static import static
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
@@ -44,6 +45,7 @@ from journal.logic import get_best_galley
 from metrics.logic import store_article_access
 from review import forms as review_forms, models as review_models
 from submission import encoding
+from security import logic as security_logic
 from security.decorators import (
     article_exists,
     article_stage_accepted_or_later_required,
@@ -656,6 +658,7 @@ def download_galley(request, article_id, galley_id):
     galley = get_object_or_404(
         core_models.Galley,
         pk=galley_id,
+        article=article,
         public=True,
     )
 
@@ -741,19 +744,30 @@ def serve_article_file(request, identifier_type, identifier, file_id):
 
 
 @has_request
-@file_user_required
 def serve_article_file_history(
     request,
     identifier_type,
     identifier,
     file_id,
 ):
-    filehistory = get_object_or_404(core_models.FileHistory, pk=file_id)
+    """Serves an old version of a file. file_id is the FileHistory pk."""
+    article = submission_models.Article.get_article(
+        request.journal,
+        identifier_type,
+        identifier,
+    )
+    if not article:
+        raise Http404
     # File History objects are not storing article ids, check parent's instead
-    file = filehistory.file_set.first()
-    if file:
-        return files.serve_file(request, filehistory, file.article)
-    raise Http404
+    filehistory = get_object_or_404(
+        core_models.FileHistory,
+        pk=file_id,
+        file__article_id=article.pk,
+    )
+    file = filehistory.file_set.get(article_id=article.pk)
+    if not security_logic.can_view_file_history(request, request.user, file, article):
+        raise PermissionDenied
+    return files.serve_file(request, filehistory, article)
 
 
 @login_required
@@ -771,7 +785,11 @@ def replace_article_file(request, identifier_type, identifier, file_id):
     article_to_replace = submission_models.Article.get_article(
         request.journal, identifier_type, identifier
     )
-    file_to_replace = get_object_or_404(core_models.File, pk=file_id)
+    file_to_replace = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article_to_replace.pk,
+    )
 
     error = None
 
@@ -822,6 +840,7 @@ def replace_article_file(request, identifier_type, identifier, file_id):
     return render(request, template, context)
 
 
+@require_POST
 @login_required
 @article_exists
 @file_edit_user_required
@@ -834,8 +853,20 @@ def file_reinstate(request, article_id, file_id, file_history_id):
     :param file_history_id: the file history object to reinstate
     :return: a redirect to the contents of the GET parameter 'return'
     """
-    current_file = get_object_or_404(core_models.File, pk=file_id)
-    file_history = get_object_or_404(core_models.FileHistory, pk=file_history_id)
+    article = get_object_or_404(
+        submission_models.Article,
+        pk=article_id,
+        journal=request.journal,
+    )
+    current_file = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article.pk,
+    )
+    file_history = get_object_or_404(
+        current_file.history,
+        pk=file_history_id,
+    )
 
     files.reinstate_historic_file(article, current_file, file_history)
 
@@ -857,7 +888,11 @@ def submit_files_info(request, article_id, file_id):
         pk=article_id,
         journal=request.journal,
     )
-    file_object = get_object_or_404(core_models.File, pk=file_id)
+    file_object = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article_object.pk,
+    )
 
     form = review_forms.ReplacementFileDetails(instance=file_object)
 
@@ -898,7 +933,11 @@ def file_history(request, article_id, file_id):
         pk=article_id,
         journal=request.journal,
     )
-    file_object = get_object_or_404(core_models.File, pk=file_id)
+    file_object = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article_object.pk,
+    )
 
     template = "journal/file_history.html"
     context = {
@@ -941,7 +980,11 @@ def file_delete(request, article_id, file_id):
         pk=article_id,
         journal=request.journal,
     )
-    file_object = get_object_or_404(core_models.File, pk=file_id)
+    file_object = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article_object.pk,
+    )
 
     file_object.delete()
 
@@ -963,7 +1006,11 @@ def article_file_make_galley(request, article_id, file_id):
         pk=article_id,
         journal=request.journal,
     )
-    janeway_file = get_object_or_404(core_models.File, pk=file_id)
+    janeway_file = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article_object.pk,
+    )
     blob = janeway_file.get_file(article_object, as_bytes=True)
     content_file = ContentFile(blob)
     content_file.name = janeway_file.original_filename
@@ -978,7 +1025,12 @@ def article_file_make_galley(request, article_id, file_id):
         is_galley=True,
     )
 
-    return redirect(request.GET["return"])
+    return_url = request.GET.get("return", "")
+    if not url_has_allowed_host_and_scheme(
+        return_url, allowed_hosts={request.get_host()}
+    ):
+        return_url = reverse("production_article", kwargs={"article_id": article_id})
+    return redirect(return_url)
 
 
 def identifier_figure(request, identifier_type, identifier, file_name):

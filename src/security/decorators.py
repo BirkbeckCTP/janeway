@@ -857,6 +857,10 @@ def file_user_required(func):
 
         file_object = get_object_or_404(core_models.File, pk=file_id)
 
+        article_id = kwargs.get("article_id")
+        if article_id and str(file_object.article_id) != str(article_id):
+            raise Http404
+
         if can_view_file(request, request.user, file_object):
             return func(request, *args, **kwargs)
         else:

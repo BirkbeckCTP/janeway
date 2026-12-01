@@ -86,6 +86,10 @@ def can_edit_file(request, user, file_object, article):
     if user.is_anonymous:
         return False
 
+    # Every check below is about the article, so the file must be one of its own.
+    if article is None or file_object.article_id != article.pk:
+        return False
+
     # a general set of conditions that allow file editing
     if user.is_staff or user.is_editor(request) or file_object.owner == user:
         return True
@@ -146,6 +150,12 @@ def can_view_file_history(request, user, file_object, article_object):
     # for now, delegate entirely to can_edit_file. This method is left here for finer grained specificity if needed
     # at a later date
 
+    # FileHistory rows don't record their article, so check the file they belong to.
+    if isinstance(file_object, core_models.FileHistory):
+        file_object = file_object.file_set.first()
+        if file_object is None:
+            return False
+
     # TODO: if this is ever changed, then tests need to be written for the decorator file_history_user_required
     return can_edit_file(request, user, file_object, article_object)
 
@@ -160,8 +170,13 @@ def can_view_file(request, user, file_object=None):
     if user.is_anonymous:
         return False
 
-    if user.is_staff or user.is_editor(request) or file_object.owner == user:
+    if user.is_staff or file_object.owner == user:
         return True
+
+    if user.is_editor(request):
+        file_article = file_object.article
+        if file_article is None or file_article.journal == request.journal:
+            return True
 
     # allow section editors to view files of articles assigned to them
     if user.is_section_editor(request) and file_object.article:

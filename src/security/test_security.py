@@ -19,7 +19,7 @@ from mock import Mock
 from core import models as core_models, forms as core_forms, logic as core_logic
 from journal import models as journal_models
 from production import models as production_models
-from security import decorators
+from security import decorators, logic as security_logic
 from review import models as review_models
 from review.const import ReviewerDecisions as RD
 from submission import models as submission_models
@@ -1410,6 +1410,14 @@ class TestSecurity(TestCase):
             "reviewer_user_for_assignment_required decorator wrongly prohibits the reviewer from "
             "accessing an article to which he or she is assigned",
         )
+
+    def access_code_request(self, assignment, code="code-for-review"):
+        review_models.ReviewAssignment.objects.filter(pk=assignment.pk).update(
+            access_code=code,
+        )
+        request = self.prepare_request_with_user(AnonymousUser(), self.journal_one)
+        request.GET = {"access_code": code}
+        return request
 
     def test_reviewer_user_for_assignment_required_decorator_handles_null_user(self):
         """
@@ -3019,6 +3027,9 @@ class TestSecurity(TestCase):
         func = Mock()
         decorated_func = decorators.file_edit_user_required(func)
 
+        core_models.File.objects.filter(pk=self.private_file.pk).update(
+            article_id=self.article_in_production.pk,
+        )
         request = self.prepare_request_with_user(self.regular_user, self.journal_one)
         kwargs = {
             "file_id": self.private_file.id,
@@ -3067,6 +3078,9 @@ class TestSecurity(TestCase):
         func = Mock()
         decorated_func = decorators.file_edit_user_required(func)
 
+        core_models.File.objects.filter(pk=self.private_file.pk).update(
+            article_id=self.article_in_production.pk,
+        )
         request = self.prepare_request_with_user(self.admin_user, self.journal_one)
         kwargs = {
             "file_id": self.private_file.id,
@@ -3080,6 +3094,85 @@ class TestSecurity(TestCase):
         self.assertTrue(
             func.called,
             "file_user_required is erroneously blocking staff users access to private files",
+        )
+
+    def test_file_edit_user_required_blocks_files_from_another_article(self):
+        core_models.File.objects.filter(pk=self.private_file.pk).update(
+            article_id=self.article_in_review.pk,
+        )
+        func = Mock()
+        decorated_func = decorators.file_edit_user_required(func)
+        for user in (self.admin_user, self.editor, self.regular_user):
+            with self.subTest(user=user.email):
+                request = self.prepare_request_with_user(user, self.journal_one)
+                kwargs = {
+                    "file_id": self.private_file.id,
+                    "identifier": self.article_in_production.identifier.identifier,
+                    "identifier_type": self.article_in_production.identifier.id_type,
+                }
+                with self.assertRaises(PermissionDenied):
+                    decorated_func(request, **kwargs)
+        self.assertFalse(func.called)
+
+    def test_file_user_required_blocks_file_from_another_article_in_url(self):
+        core_models.File.objects.filter(pk=self.private_file.pk).update(
+            article_id=self.article_in_review.pk,
+        )
+        func = Mock()
+        decorated_func = decorators.file_user_required(func)
+        request = self.prepare_request_with_user(self.editor, self.journal_one)
+        with self.assertRaises(Http404):
+            decorated_func(
+                request,
+                article_id=self.article_in_production.pk,
+                file_id=self.private_file.pk,
+            )
+        self.assertFalse(func.called)
+
+    def test_editor_cannot_view_private_file_of_another_journal(self):
+        other_article = submission_models.Article.objects.create(
+            title="Other journal article",
+            journal=self.journal_two,
+            stage=submission_models.STAGE_TYPESETTING,
+        )
+        core_models.File.objects.filter(pk=self.third_file.pk).update(
+            article_id=other_article.pk,
+        )
+        self.third_file.refresh_from_db()
+        request = self.prepare_request_with_user(self.editor, self.journal_one)
+        self.assertFalse(
+            security_logic.can_view_file(request, self.editor, self.third_file)
+        )
+
+    def test_editor_can_still_view_private_file_of_own_journal(self):
+        core_models.File.objects.filter(pk=self.third_file.pk).update(
+            article_id=self.article_in_production.pk,
+        )
+        self.third_file.refresh_from_db()
+        request = self.prepare_request_with_user(self.editor, self.journal_one)
+        self.assertTrue(
+            security_logic.can_view_file(request, self.editor, self.third_file)
+        )
+
+    def test_file_history_permission_uses_the_parent_file(self):
+        core_models.File.objects.filter(pk=self.private_file.pk).update(
+            article_id=self.article_in_production.pk,
+        )
+        history = core_models.FileHistory.objects.create(
+            original_filename="old.txt",
+            uuid_filename="old.txt",
+        )
+        self.private_file.history.add(history)
+        request = self.prepare_request_with_user(self.editor, self.journal_one)
+        self.assertTrue(
+            security_logic.can_view_file_history(
+                request, self.editor, history, self.article_in_production
+            )
+        )
+        self.assertFalse(
+            security_logic.can_view_file_history(
+                request, self.editor, history, self.article_in_review
+            )
         )
 
     # Test for data_figure_file
