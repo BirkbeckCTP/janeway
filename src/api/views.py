@@ -50,6 +50,11 @@ class AccountViewSet(viewsets.ModelViewSet):
         by filtering against a `email` query parameter in the URL.
         """
         queryset = core_models.Account.objects.all()
+        if not self.request.user.is_staff:
+            # Non-staff only see accounts with a role on the current journal.
+            queryset = queryset.filter(
+                accountrole__journal=self.request.journal,
+            ).distinct()
         search = self.request.query_params.get("search")
         if search:
             escaped = re.escape(search)
