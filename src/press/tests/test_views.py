@@ -60,6 +60,18 @@ class MergeUsersPermissionTests(PressViewTestsWithData):
             SERVER_NAME=self.press.domain,
         )
 
+    def test_missing_account_redirects_without_merging(self):
+        self.client.force_login(self.press_manager)
+        response = self.client.post(
+            reverse("merge_users"),
+            {"from": 999999, "to": self.press_manager.pk},
+            SERVER_NAME=self.press.domain,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            core_models.Account.objects.filter(pk=self.press_manager.pk).exists()
+        )
+
     def test_staff_cannot_merge_superuser_away(self):
         response = self.merge(self.press_manager, self.superuser, self.press_manager)
         self.assertEqual(response.status_code, 403)
