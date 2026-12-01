@@ -9,7 +9,11 @@ from simple_history.models import HistoricalRecords
 from django.utils.html import mark_safe
 
 from core import files
-from core.model_utils import JanewayBleachField, JanewayBleachCharField
+from core.model_utils import (
+    AbstractSiteChild,
+    JanewayBleachField,
+    JanewayBleachCharField,
+)
 
 __copyright__ = "Copyright 2017 Birkbeck, University of London"
 __author__ = "Martin Paul Eve & Andy Byers"
@@ -35,7 +39,9 @@ class ActiveNewsItemManager(models.Manager):
         )
 
 
-class NewsItem(models.Model):
+class NewsItem(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "object"
+
     content_type = models.ForeignKey(
         ContentType,
         on_delete=models.CASCADE,

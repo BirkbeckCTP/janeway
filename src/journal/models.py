@@ -39,6 +39,7 @@ from core import (
 )
 from core.file_system import JanewayFileSystemStorage
 from core.model_utils import (
+    AbstractSiteChild,
     AbstractSiteModel,
     SVGImageField,
     AbstractLastModifiedModel,
@@ -779,7 +780,9 @@ class Journal(AbstractSiteModel):
         )
 
 
-class PinnedArticle(models.Model):
+class PinnedArticle(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         Journal,
         on_delete=models.CASCADE,
@@ -802,7 +805,9 @@ class PinnedArticle(models.Model):
 ISSUE_CODE_RE = re.compile("^[a-zA-Z0-9-_]+$")
 
 
-class Issue(AbstractLastModifiedModel):
+class Issue(AbstractSiteChild, AbstractLastModifiedModel):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         Journal,
         on_delete=models.CASCADE,
@@ -1294,7 +1299,9 @@ class Issue(AbstractLastModifiedModel):
         unique_together = ("journal", "code")
 
 
-class IssueType(models.Model):
+class IssueType(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         Journal,
         on_delete=models.CASCADE,
@@ -1443,7 +1450,9 @@ class FixedPubCheckItems(models.Model):
         verbose_name_plural = "Fixed pub check items"
 
 
-class PresetPublicationCheckItem(models.Model):
+class PresetPublicationCheckItem(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         Journal,
         on_delete=models.CASCADE,
@@ -1491,7 +1500,9 @@ def notification_type():
     )
 
 
-class Notifications(models.Model):
+class Notifications(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         Journal,
         on_delete=models.CASCADE,

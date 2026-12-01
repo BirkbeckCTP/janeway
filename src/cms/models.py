@@ -13,11 +13,16 @@ from django.contrib.contenttypes.models import ContentType
 from django.conf import settings
 
 from core.file_system import JanewayFileSystemStorage
-from core.model_utils import JanewayBleachField
+from core.model_utils import (
+    AbstractSiteChild,
+    JanewayBleachField,
+)
 from utils.logic import build_url_for_request
 
 
-class Page(models.Model):
+class Page(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "object"
+
     content_type = models.ForeignKey(
         ContentType, on_delete=models.CASCADE, related_name="page_content", null=True
     )
@@ -71,7 +76,9 @@ class Page(models.Model):
         return "{0} - {1}".format(self.content_type, self.display_name)
 
 
-class NavigationItem(models.Model):
+class NavigationItem(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "object"
+
     content_type = models.ForeignKey(
         ContentType, on_delete=models.CASCADE, related_name="nav_content", null=True
     )
@@ -206,11 +213,13 @@ class NavigationItem(models.Model):
                 yield issue_type
 
 
-class SubmissionItem(models.Model):
+class SubmissionItem(AbstractSiteChild, models.Model):
     """
     Model containing information to render the Submission page.
     SubmissionItems is registered for translation in cms.translation.
     """
+
+    SITE_LOOKUP_KEY = "journal"
 
     journal = models.ForeignKey(
         "journal.Journal",
@@ -254,7 +263,9 @@ def upload_to_media_files(instance, filename):
         return "press/{}".format(filename)
 
 
-class MediaFile(models.Model):
+class MediaFile(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     label = models.CharField(max_length=255)
     file = models.FileField(
         upload_to=upload_to_media_files, storage=JanewayFileSystemStorage()

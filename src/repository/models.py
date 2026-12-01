@@ -328,7 +328,9 @@ class Repository(model_utils.AbstractSiteModel):
         )
 
 
-class RepositoryRole(models.Model):
+class RepositoryRole(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -350,7 +352,9 @@ class RepositoryRole(models.Model):
         )
 
 
-class RepositoryField(models.Model):
+class RepositoryField(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -413,7 +417,9 @@ class RepositoryFieldAnswer(models.Model):
         return "{}: {}".format(self.preprint, self.answer)
 
 
-class Preprint(models.Model):
+class Preprint(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         null=True,
@@ -1126,7 +1132,9 @@ class Comment(models.Model):
         self.save()
 
 
-class Subject(models.Model):
+class Subject(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -1282,7 +1290,9 @@ def review_status_choices():
     )
 
 
-class ReviewRecommendation(models.Model):
+class ReviewRecommendation(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         "Repository",
         on_delete=models.CASCADE,
