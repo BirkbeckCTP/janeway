@@ -46,7 +46,6 @@ from django.db.models.fields.related_descriptors import (
     create_forward_many_to_many_manager,
     ManyToManyDescriptor,
 )
-from django.http import Http404
 from django.http.request import split_domain_port
 from django.utils.functional import cached_property
 from django.utils import translation, timezone
@@ -429,14 +428,12 @@ def get_site_object_or_404(klass, site, **filters):
     :param klass: a model that inherits AbstractSiteChild, or one of its
         managers or querysets
     :param site: request.journal, request.repository, request.press or
-        request.site_type. None raises Http404.
+        request.site_type
     :param filters: the lookup, as for get_object_or_404, e.g. pk=1
     """
     model = getattr(klass, "model", klass)
     if not issubclass(model, AbstractSiteChild):
         raise TypeError(f"{model.__name__} must inherit AbstractSiteChild.")
-    if site is None:
-        raise Http404("No site.")
     return get_object_or_404(klass, **model.get_site_lookup(site), **filters)
 
 

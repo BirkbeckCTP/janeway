@@ -148,12 +148,6 @@ class GetSiteObjectTests(TestCase):
         with self.assertRaises(Http404):
             get_site_object_or_404(journal_models.Issue, self.journal_one, pk=0)
 
-    def test_no_site_is_404(self):
-        with self.assertRaises(Http404):
-            get_site_object_or_404(journal_models.Issue, None, pk=self.issue_one.pk)
-        with self.assertRaises(Http404):
-            get_site_object_or_404(comms_models.NewsItem, None, pk=self.journal_news.pk)
-
     def test_model_without_mixin_is_refused(self):
         galley = helpers.create_galley(helpers.create_article(self.journal_one))
         with self.assertRaises(TypeError):
