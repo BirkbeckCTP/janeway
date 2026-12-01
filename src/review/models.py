@@ -436,7 +436,9 @@ class ReviewAssignment(models.Model):
         )
 
 
-class ReviewForm(models.Model):
+class ReviewForm(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         on_delete=models.CASCADE,

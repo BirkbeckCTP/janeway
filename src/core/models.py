@@ -51,6 +51,7 @@ import swapper
 from core import files, validators
 from core.file_system import JanewayFileSystemStorage
 from core.model_utils import (
+    AbstractSiteChild,
     AbstractLastModifiedModel,
     AbstractSiteModel,
     AffiliationCompatibleQueryset,
@@ -1020,7 +1021,9 @@ class Role(models.Model):
         return "%s" % self.name
 
 
-class AccountRole(models.Model):
+class AccountRole(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     user = models.ForeignKey(
         Account,
         on_delete=models.CASCADE,
@@ -1136,7 +1139,9 @@ class Setting(models.Model):
         self.group.validate(value)
 
 
-class SettingValue(models.Model):
+class SettingValue(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         null=True,
@@ -1759,7 +1764,9 @@ def upload_to_journal(instance, filename):
         return filename
 
 
-class XSLFile(models.Model):
+class XSLFile(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     file = models.FileField(
         upload_to=upload_to_journal,
         storage=JanewayFileSystemStorage("files/xsl"),
@@ -1903,7 +1910,7 @@ class TaskCompleteEvents(models.Model):
         verbose_name_plural = "task complete events"
 
 
-class EditorialGroup(models.Model):
+class EditorialGroup(AbstractSiteChild, models.Model):
     name = models.CharField(max_length=500)
     press = models.ForeignKey(
         "press.Press",
@@ -1962,7 +1969,9 @@ class EditorialGroupMember(models.Model):
         return f"{self.user} in {self.group}"
 
 
-class Contacts(models.Model):
+class Contacts(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "object"
+
     content_type = models.ForeignKey(
         ContentType,
         on_delete=models.CASCADE,
@@ -1988,7 +1997,9 @@ class Contacts(models.Model):
         return "{0}, {1} - {2}".format(self.name, self.object, self.role)
 
 
-class Contact(models.Model):
+class Contact(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "object"
+
     recipient = models.EmailField(
         max_length=200, verbose_name=_("Who would you like to contact?")
     )
@@ -2013,7 +2024,7 @@ class Contact(models.Model):
         verbose_name_plural = "contact messages"
 
 
-class DomainAlias(AbstractSiteModel):
+class DomainAlias(AbstractSiteChild, AbstractSiteModel):
     redirect = models.BooleanField(
         default=True,
         verbose_name="301",
@@ -2101,7 +2112,9 @@ BASE_ELEMENTS = [
 BASE_ELEMENT_NAMES = [element.get("name") for element in BASE_ELEMENTS]
 
 
-class Workflow(models.Model):
+class Workflow(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         on_delete=models.CASCADE,
@@ -2109,7 +2122,9 @@ class Workflow(models.Model):
     elements = models.ManyToManyField("WorkflowElement")
 
 
-class WorkflowElement(models.Model):
+class WorkflowElement(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         on_delete=models.CASCADE,
@@ -2177,7 +2192,9 @@ class WorkflowLog(models.Model):
         return "{0} {1}".format(self.element.element_name, self.timestamp)
 
 
-class HomepageElement(models.Model):
+class HomepageElement(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "object"
+
     # the URL to configure this homepage element, or null/blank if no configuration is needed
     configure_url = models.CharField(max_length=200, blank=True, null=True)
 
@@ -2227,7 +2244,7 @@ class LoginAttempt(models.Model):
     timestamp = models.DateTimeField(default=timezone.now)
 
 
-class AccessRequest(models.Model):
+class AccessRequest(AbstractSiteChild, models.Model):
     journal = models.ForeignKey(
         "journal.Journal",
         blank=True,
