@@ -60,6 +60,7 @@ from security.decorators import (
 )
 from submission import models as submission_models
 from utils import models as utils_models, shared, setting_handler, xml_validation
+from core.model_utils import get_site_object_or_404
 from utils.logger import get_logger
 from events import logic as event_logic
 from typesetting import models as typesetting_models
@@ -1415,7 +1416,7 @@ def manage_issues(request, issue_id=None, event=None):
     )
 
     if issue_id:
-        issue = get_object_or_404(models.Issue, pk=issue_id, journal=request.journal)
+        issue = get_site_object_or_404(models.Issue, request.journal, pk=issue_id)
         form = issue_forms.NewIssue(instance=issue, journal=issue.journal)
         galley_form = issue_forms.IssueGalleyForm()
         sort_form = issue_forms.SortForm()
@@ -1433,10 +1434,8 @@ def manage_issues(request, issue_id=None, event=None):
 
     if request.POST:
         if "make_current" in request.POST:
-            issue = get_object_or_404(
-                models.Issue,
-                pk=request.POST["make_current"],
-                journal=request.journal,
+            issue = get_site_object_or_404(
+                models.Issue, request.journal, pk=request.POST["make_current"]
             )
 
             if issue.is_published():
@@ -1540,7 +1539,7 @@ def manage_issue_display(request):
 
 @editor_user_required
 def issue_galley(request, issue_id, delete=False):
-    issue = get_object_or_404(models.Issue, pk=issue_id, journal=request.journal)
+    issue = get_site_object_or_404(models.Issue, request.journal, pk=issue_id)
 
     if request.method == "POST":
         form = issue_forms.IssueGalleyForm(request.POST, request.FILES)

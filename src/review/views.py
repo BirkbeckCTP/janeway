@@ -50,6 +50,7 @@ from security.decorators import (
 )
 from submission import models as submission_models, forms as submission_forms
 from utils import models as util_models, ithenticate, shared, setting_handler
+from core.model_utils import get_site_object_or_404
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -2943,11 +2944,7 @@ def edit_review_form(request, form_id, element_id=None):
     :param element_id: Element PK, optional
     :return: HttpResponse or HttpRedirect
     """
-    edit_form = get_object_or_404(
-        models.ReviewForm,
-        pk=form_id,
-        journal=request.journal,
-    )
+    edit_form = get_site_object_or_404(models.ReviewForm, request.journal, pk=form_id)
 
     form = forms.NewForm(instance=edit_form)
     element_form = forms.ElementForm()
@@ -3005,11 +3002,7 @@ def edit_review_form(request, form_id, element_id=None):
 @senior_editor_user_required
 def preview_form(request, form_id):
     """Displays a preview of a review form."""
-    form = get_object_or_404(
-        models.ReviewForm,
-        pk=form_id,
-        journal=request.journal,
-    )
+    form = get_site_object_or_404(models.ReviewForm, request.journal, pk=form_id)
     generated_form = forms.GeneratedForm(preview=form)
     recommendation_disabled = setting_handler.get_setting(
         "general",

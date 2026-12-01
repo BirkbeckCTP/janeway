@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 from security.decorators import editor_user_required
 from cms import models, forms, logic
 from core import files
+from core.model_utils import get_site_object_or_404
 from core import models as core_models
 from core.forms import XSLFileForm
 from journal import models as journal_models
@@ -212,11 +213,8 @@ def nav(request, nav_id=None):
     with translation.override(request.override_language):
         nav_to_edit = None
         if nav_id:
-            nav_to_edit = get_object_or_404(
-                models.NavigationItem,
-                pk=nav_id,
-                content_type=request.model_content_type,
-                object_id=request.site_type.pk,
+            nav_to_edit = get_site_object_or_404(
+                models.NavigationItem, request.site_type, pk=nav_id
             )
         form = forms.NavForm(instance=nav_to_edit, request=request)
 
