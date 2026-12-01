@@ -19,6 +19,7 @@ from django.apps import apps
 from core import models as core_models
 from core.file_system import JanewayFileSystemStorage
 from core.model_utils import (
+    AbstractSiteChild,
     AbstractSiteModel,
     default_press_id,
     JanewayBleachField,
@@ -460,7 +461,9 @@ class Press(AbstractSiteModel):
         verbose_name_plural = "presses"
 
 
-class PressSetting(models.Model):
+class PressSetting(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "press"
+
     press = models.ForeignKey(
         Press,
         on_delete=models.CASCADE,
@@ -473,7 +476,9 @@ class PressSetting(models.Model):
         return "{name} - {press}".format(name=self.name, press=self.press.name)
 
 
-class StaffGroup(models.Model):
+class StaffGroup(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "press"
+
     name = models.CharField(max_length=500)
     description = models.TextField(blank=True)
     press = models.ForeignKey(

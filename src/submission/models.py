@@ -1000,7 +1000,9 @@ class ActiveArticleManager(models.Manager):
         )
 
 
-class Article(AbstractLastModifiedModel):
+class Article(model_utils.AbstractSiteChild, AbstractLastModifiedModel):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         blank=True,
@@ -3299,7 +3301,9 @@ class CreditRecord(AbstractLastModifiedModel):
         return CREDIT_ROLE_CHOICES
 
 
-class Section(AbstractLastModifiedModel):
+class Section(model_utils.AbstractSiteChild, AbstractLastModifiedModel):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         on_delete=models.CASCADE,
@@ -3401,7 +3405,7 @@ class Section(AbstractLastModifiedModel):
         return self.name
 
 
-class Licence(AbstractLastModifiedModel):
+class Licence(model_utils.AbstractSiteChild, AbstractLastModifiedModel):
     journal = models.ForeignKey(
         "journal.Journal", null=True, blank=True, on_delete=models.SET_NULL
     )
@@ -3466,7 +3470,7 @@ def width_choices():
     )
 
 
-class Field(models.Model):
+class Field(model_utils.AbstractSiteChild, models.Model):
     journal = models.ForeignKey(
         "journal.Journal",
         blank=True,

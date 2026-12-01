@@ -7,6 +7,7 @@ __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 from django.db import models
 from django.utils import timezone
 from django.db.models import Q
+from core.model_utils import AbstractSiteChild
 from datetime import timedelta
 from django.shortcuts import reverse
 
@@ -102,7 +103,9 @@ class SentReminder(models.Model):
     sent = models.DateField(default=timezone.now)
 
 
-class Reminder(models.Model):
+class Reminder(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         on_delete=models.CASCADE,
