@@ -111,6 +111,32 @@ class TestOAIGetRecordScoping(TestCase):
         self.assertContains(response, f"id:{self.article.pk}</identifier>")
         self.assertNotContains(response, f"id:{self.scheduled_article.pk}</identifier>")
 
+    def list_issue_set(self, journal, issue_pk, server_name):
+        query = urlencode(
+            dict(
+                verb="ListRecords",
+                metadataPrefix="oai_dc",
+                set=f"{journal.code}:issue:{issue_pk}",
+            )
+        )
+        return self.client.get(
+            f"{reverse('OAI_list_records')}?{query}", SERVER_NAME=server_name
+        )
+
+    @override_settings(URL_CONFIG="path")
+    def test_press_issue_set_hides_journals_hidden_from_press(self):
+        self.other_journal.hide_from_press = True
+        self.other_journal.save()
+        issue = helpers.create_issue(
+            self.other_journal, vol=8, number=8, articles=[self.other_article]
+        )
+        response = self.list_issue_set(self.other_journal, issue.pk, self.press.domain)
+        self.assertNotContains(response, f"id:{self.other_article.pk}</identifier>")
+
+    def test_issue_set_with_bad_pk_is_not_an_error(self):
+        response = self.list_issue_set(self.journal, "abc", "testserver")
+        self.assertEqual(response.status_code, 200)
+
     def test_scheduled_preprint_is_not_returned(self):
         response = self.get_record(f"oai:testrepo:id:{self.scheduled.pk}", DOMAIN)
         self.assertContains(response, "idDoesNotExist")

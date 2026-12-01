@@ -95,8 +95,10 @@ class OAIListRecords(OAIPagedModelView):
                             else filter_parts[0],
                             pk=filter_parts[2],
                         )
-                        queryset = published_articles(issue.articles.all())
-                    except journal_models.Issue.DoesNotExist:
+                        queryset = published_articles(
+                            queryset.filter(pk__in=issue.articles.values("pk"))
+                        )
+                    except (ValueError, journal_models.Issue.DoesNotExist):
                         queryset = submission_models.Article.objects.none()
                 elif filter_parts[1] == "section":
                     # Section
