@@ -263,10 +263,12 @@ class SitemapTests(UtilsTests):
             date_published=self.article_one.date_published.strftime("%Y-%m-%d"),
         )
         file = io.StringIO()
-        generate_sitemap(
-            file=file,
-            issue=self.issue_one,
-        )
+        # Earlier tests can leave another time zone active, which shifts the date.
+        with timezone.override(timezone.utc):
+            generate_sitemap(
+                file=file,
+                issue=self.issue_one,
+            )
         self.assertEqual(
             expected_issue_sitemap,
             file.getvalue(),
