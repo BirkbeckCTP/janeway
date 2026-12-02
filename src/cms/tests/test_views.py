@@ -120,3 +120,19 @@ class CMSScopeTests(TestCase):
         self.post(reverse("cms_nav"), {"nav": "nav_news"})
         self.journal_one.refresh_from_db()
         self.assertEqual(self.journal_one.nav_news, not before)
+
+    def test_nav_toggle_toggles_every_template_field(self):
+        for field in (
+            "nav_home",
+            "nav_news",
+            "nav_articles",
+            "nav_issues",
+            "nav_contact",
+            "nav_start",
+            "nav_review",
+            "nav_sub",
+        ):
+            before = getattr(self.journal_one, field)
+            self.post(reverse("cms_nav"), {"nav": field})
+            self.journal_one.refresh_from_db()
+            self.assertEqual(getattr(self.journal_one, field), not before, field)

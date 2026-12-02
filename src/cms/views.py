@@ -198,7 +198,16 @@ def page_manage(request, page_id=None):
     return render(request, template, context)
 
 
-NAV_TOGGLE_FIELDS = ("nav_home", "nav_news", "nav_articles", "nav_issues", "nav_sub")
+NAV_TOGGLE_FIELDS = (
+    "nav_home",
+    "nav_news",
+    "nav_articles",
+    "nav_issues",
+    "nav_contact",
+    "nav_start",
+    "nav_review",
+    "nav_sub",
+)
 
 
 @editor_user_required
