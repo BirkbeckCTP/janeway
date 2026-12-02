@@ -3188,8 +3188,8 @@ class BaseUserList(GenericFacetedListView):
                     pk=request.journal.pk,
                 )
                 form.fields["role"].queryset = models.Role.objects.exclude(
-                    slug__in=["reader"]
-                    + security_logic.roles_above(request.user, request.journal),
+                    slug__in={"reader"}
+                    | security_logic.roles_above(request.user, request.journal),
                 )
             if form.is_valid():
                 accountrole = form.save()
