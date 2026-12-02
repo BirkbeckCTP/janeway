@@ -74,7 +74,7 @@ def check_hierarchy(me, them, journal=None):
 def roles_above(me, journal):
     """Role slugs me ranks too low to grant or remove on the journal."""
     my_rank = rank(me, journal)
-    return [slug for slug, role_rank in ROLE_RANKS.items() if role_rank > my_rank]
+    return {slug for slug, role_rank in ROLE_RANKS.items() if role_rank > my_rank}
 
 
 def can_grant_role(me, role_slug, journal):
