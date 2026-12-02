@@ -1591,7 +1591,7 @@ class ManagerScopeTests(TestCase):
             submission_models.Section.objects.filter(pk=section.pk).exists()
         )
 
-    def test_user_history_only_shows_current_journal_emails(self):
+    def test_user_history_leaves_out_other_journal_emails(self):
         own_article = helpers.create_article(self.journal_one)
         other_article = helpers.create_article(self.journal_two)
         own_entry = util_models.LogEntry.add_entry(
@@ -1618,13 +1618,21 @@ class ManagerScopeTests(TestCase):
             is_email=True,
             to=[self.member_user.email],
         )
+        untargeted_entry = util_models.LogEntry.objects.create(
+            types="Email",
+            description="No target",
+            level="Info",
+            is_email=True,
+        )
+        untargeted_entry.addressee_set.create(email=self.member_user.email)
         response = self.get(
             reverse("core_user_history", kwargs={"user_id": self.member_user.pk})
         )
         entries = list(response.context["log_entries"])
+        self.assertIn(untargeted_entry, entries)
         self.assertIn(own_entry, entries)
         self.assertNotIn(other_entry, entries)
-        self.assertNotIn(account_entry, entries)
+        self.assertIn(account_entry, entries)
 
     def plugin_settings_url(self, journal_id, group="get_settings"):
         return reverse(

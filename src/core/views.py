@@ -1667,7 +1667,9 @@ def user_history(request, user_id):
     """
 
     user = get_object_or_404(models.Account, pk=user_id)
-    # Only emails sent to this user about this journal or its articles.
+    # Leave out emails about another journal or its articles.
+    article_type = ContentType.objects.get_for_model(submission_models.Article)
+    journal_type = ContentType.objects.get_for_model(journal_models.Journal)
     log_entries = (
         util_models.LogEntry.objects.filter(
             is_email=True,
@@ -1675,17 +1677,16 @@ def user_history(request, user_id):
         )
         .filter(
             Q(
-                content_type=ContentType.objects.get_for_model(
-                    submission_models.Article
-                ),
+                content_type=article_type,
                 object_id__in=submission_models.Article.objects.filter(
                     journal=request.journal,
                 ).values("pk"),
             )
             | Q(
-                content_type=ContentType.objects.get_for_model(journal_models.Journal),
+                content_type=journal_type,
                 object_id=getattr(request.journal, "pk", None),
             )
+            | ~Q(content_type__in=[article_type, journal_type])
         )
         .distinct()
     )
