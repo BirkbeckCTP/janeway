@@ -1,7 +1,6 @@
 import os
 import shutil
-import boto
-from boto.s3.key import Key
+import boto3
 import subprocess
 from io import StringIO
 
@@ -57,8 +56,8 @@ def copy_files(src_path, dest_path):
                 shutil.copytree(full_file_name, dir_dest)
 
 
-def mycb(so_far, total):
-    print("{0} kb transferred out of {1}".format(so_far / 1024, total / 1024))
+def mycb(bytes_transferred):
+    print("{0} kb transferred".format(bytes_transferred / 1024))
 
 
 def handle_s3(tmp_path, start_time):
@@ -72,17 +71,20 @@ def handle_s3(tmp_path, start_time):
     UPLOADED_FILENAME = "backups/{0}.zip".format(start_time)
     # include folders in file path. If it doesn't exist, it will be created
 
-    s3 = boto.s3.connect_to_region(
-        END_POINT,
+    s3 = boto3.client(
+        "s3",
+        region_name=END_POINT,
+        endpoint_url="https://{0}".format(S3_HOST),
         aws_access_key_id=settings.S3_ACCESS_KEY,
         aws_secret_access_key=settings.S3_SECRET_KEY,
-        host=S3_HOST,
     )
 
-    bucket = s3.get_bucket(settings.S3_BUCKET_NAME)
-    k = Key(bucket)
-    k.key = UPLOADED_FILENAME
-    k.set_contents_from_file(f, cb=mycb, num_cb=200)
+    s3.upload_fileobj(
+        f,
+        settings.S3_BUCKET_NAME,
+        UPLOADED_FILENAME,
+        Callback=mycb,
+    )
 
 
 def handle_directory(tmp_path, start_time):
