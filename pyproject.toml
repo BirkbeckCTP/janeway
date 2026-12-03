@@ -8,7 +8,7 @@ version = "1.8.2"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
-    "Django>=4.2",
+    "Django>=5.2",
 ]
 
 [project.optional-dependencies]
@@ -37,7 +37,7 @@ commands = [
     "python src/manage.py test"
 ]
 [tool.tox.testenv.deps]
-list = ["Django==4.2", "file:requirements.txt"]
+list = ["Django==5.2.17", "file:requirements.txt"]
 
 [tool.ruff.format]
 quote-style = "double"

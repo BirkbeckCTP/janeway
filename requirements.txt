@@ -4,24 +4,24 @@ boto3==1.43.75
 colorlog==6.12.0
 chardet==7.6.0
 crossrefapi==1.7.0
-Django==4.2.29
+Django==5.2.17
 django-bleach==3.1.0
 django-bootstrap4==26.1
 git+https://github.com/openlibhums/django-foundation-form.git@674616f5388fe44c63088671ddea38ed9161a4fd#egg=foundationform
 django-countries[pyuca]==9.0.0
 -e git+https://github.com/openlibhums/django-materializecss-form.git@be094ec283299ee8fd0a1dfe33e73a609fb2f680#egg=django-materializecss-form
-django-debug-toolbar==5.1.0
+django-debug-toolbar==7.1.1
 django-hCaptcha==0.2.0
 django-hijack==3.7.8
 -e git+https://github.com/openlibhums/django-mailgun.git@4f01799e01219e83d658f02c876764bf2260337e#egg=django_mailgun
-django-modeltranslation==0.18.11
+django-modeltranslation==0.20.3
 django-settings-export==1.2.1
 django-recaptcha==4.1.0
 django-simple-math-captcha==2.0.1
 django-simple-history==3.12.0
 django-summernote==0.8.20.0
 django-tinymce==5.0.0
-djangorestframework==3.15.2
+djangorestframework==3.18.0
 -e git+https://github.com/openlibhums/ebooklib@b7005c57602eeea06358ac569a4cf52c630a32ef#egg=ebooklib
 Faker==40.36.0
 freezegun==1.5.5
