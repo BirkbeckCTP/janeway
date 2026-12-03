@@ -8,3 +8,4 @@ snakeviz==2.2.2
 django-browser-reload==1.21.0
 tox==4.60.0
 ruff==0.15.22
+django-upgrade==1.32.0
