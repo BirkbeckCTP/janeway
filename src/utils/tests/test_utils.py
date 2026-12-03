@@ -27,7 +27,7 @@ from django.template.engine import Engine
 from django.template.loader import render_to_string
 from django.urls.base import clear_script_prefix
 
-import mock
+from unittest import mock
 from utils import (
     merge_settings,
     models,
