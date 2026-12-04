@@ -1,8 +1,11 @@
 from django.db import models
 from django.utils import timezone
+from core.model_utils import AbstractSiteChild
 
 
-class FeaturedArticle(models.Model):
+class FeaturedArticle(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     article = models.ForeignKey(
         "submission.Article",
         on_delete=models.CASCADE,

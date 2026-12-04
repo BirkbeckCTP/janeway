@@ -4,6 +4,7 @@ __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.decorators import login_required
@@ -27,6 +28,13 @@ def mailgun_webhook(request):
     :param request: HttpRequest object
     :return: HttpResponse
     """
+
+    if settings.MAILGUN_WEBHOOK_SIGNING_KEY and not logic.verify_webhook(
+        request.POST.get("token"),
+        request.POST.get("timestamp"),
+        request.POST.get("signature"),
+    ):
+        return HttpResponse("Invalid signature.", status=403)
 
     message = logic.parse_mailgun_webhook(request.POST)
     return HttpResponse(message)

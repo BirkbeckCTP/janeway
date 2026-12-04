@@ -4,11 +4,85 @@ __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 from django.utils.translation import gettext as _
 
+from core import models as core_models
 from production import models as production_models
 from proofing import models as proofing_models
+from repository import models as repository_models
 from security.const import AccessDeniedMessages as ADM
 from submission import models as submission_models
 from utils import setting_handler
+
+
+# Higher ranks can act on lower and equal ones. Superusers and staff rank
+# above every journal role. Roles not listed (author, reviewer, reader)
+# have no rank.
+ROLE_RANKS = {
+    "copyeditor": 1,
+    "typesetter": 1,
+    "proofreader": 1,
+    "proofing-manager": 1,
+    "production": 1,
+    "section-editor": 1,
+    "editor": 2,
+    "journal-manager": 3,
+}
+STAFF_RANK = 4
+SUPERUSER_RANK = 5
+
+
+def rank(user, journal=None):
+    """
+    A user's rank, from their highest role on the journal, or on any
+    journal when journal is None.
+    """
+    if user.is_superuser:
+        return SUPERUSER_RANK
+    if user.is_staff:
+        return STAFF_RANK
+    roles = core_models.AccountRole.objects.filter(
+        user=user,
+        role__slug__in=ROLE_RANKS,
+    )
+    if journal is not None:
+        roles = roles.filter(journal=journal)
+    return max(
+        (ROLE_RANKS[slug] for slug in roles.values_list("role__slug", flat=True)),
+        default=0,
+    )
+
+
+def check_hierarchy(me, them, journal=None):
+    """
+    Whether me can act on them's account. me must rank on the journal at
+    least as high as them ranks anywhere, and at least as high as them on
+    each journal where them has a ranked role. This does not check that me
+    may use the view at all.
+    """
+    if rank(me, journal) < rank(them):
+        return False
+    if me.is_staff or me.is_superuser:
+        return True
+    # Repository managers belong to another site, so only staff reach them.
+    if repository_models.Repository.objects.filter(managers=them).exists():
+        return False
+    their_journals = set(
+        core_models.AccountRole.objects.filter(
+            user=them,
+            role__slug__in=ROLE_RANKS,
+        ).values_list("journal", flat=True)
+    )
+    return all(rank(me, j) >= rank(them, j) for j in their_journals)
+
+
+def roles_above(me, journal):
+    """Role slugs me ranks too low to grant or remove on the journal."""
+    my_rank = rank(me, journal)
+    return {slug for slug, role_rank in ROLE_RANKS.items() if role_rank > my_rank}
+
+
+def can_grant_role(me, role_slug, journal):
+    """Whether me can give or take away the role on the journal."""
+    return role_slug not in roles_above(me, journal)
 
 
 def task_not_assigned_message(user, message):
@@ -77,6 +151,10 @@ def can_edit_file(request, user, file_object, article):
     if user.is_anonymous:
         return False
 
+    # Every check below is about the article, so the file must be one of its own.
+    if article is None or file_object.article_id != article.pk:
+        return False
+
     # a general set of conditions that allow file editing
     if user.is_staff or user.is_editor(request) or file_object.owner == user:
         return True
@@ -137,6 +215,12 @@ def can_view_file_history(request, user, file_object, article_object):
     # for now, delegate entirely to can_edit_file. This method is left here for finer grained specificity if needed
     # at a later date
 
+    # FileHistory rows don't record their article, so check the file they belong to.
+    if isinstance(file_object, core_models.FileHistory):
+        file_object = file_object.file_set.first()
+        if file_object is None:
+            return False
+
     # TODO: if this is ever changed, then tests need to be written for the decorator file_history_user_required
     return can_edit_file(request, user, file_object, article_object)
 
@@ -151,8 +235,13 @@ def can_view_file(request, user, file_object=None):
     if user.is_anonymous:
         return False
 
-    if user.is_staff or user.is_editor(request) or file_object.owner == user:
+    if user.is_staff or file_object.owner == user:
         return True
+
+    if user.is_editor(request):
+        file_article = file_object.article
+        if file_article is None or file_article.journal == request.journal:
+            return True
 
     # allow section editors to view files of articles assigned to them
     if user.is_section_editor(request) and file_object.article:

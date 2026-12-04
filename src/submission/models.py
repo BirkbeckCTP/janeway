@@ -61,7 +61,7 @@ from metrics.logic import ArticleMetrics
 from review import models as review_models
 from utils.function_cache import cache, site_cache
 from utils.logger import get_logger
-from utils.orcid import validate_orcid, COMPILED_ORCID_REGEX
+from utils.orcid import validate_orcid, COMPILED_ORCID_REGEX, orcid_lookup_values
 from utils.forms import plain_text_validator
 from journal import models as journal_models
 from review.const import (
@@ -1000,7 +1000,9 @@ class ActiveArticleManager(models.Manager):
         )
 
 
-class Article(AbstractLastModifiedModel):
+class Article(model_utils.AbstractSiteChild, AbstractLastModifiedModel):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         blank=True,
@@ -3248,23 +3250,19 @@ class FrozenAuthor(AbstractLastModifiedModel):
         Assumes orcid is cleaned to 16-digit ID, not the URI form.
         """
         created = False
-        try:
-            author = cls.objects.get(
-                models.Q(article=article)
-                & (
-                    models.Q(frozen_orcid=orcid)
-                    | models.Q(author__orcid__contains=orcid)
-                )
+        orcid_values = orcid_lookup_values(orcid)
+        author = cls.objects.filter(
+            models.Q(article=article)
+            & (models.Q(frozen_orcid=orcid) | models.Q(author__orcid__in=orcid_values))
+        ).first()
+        if not author:
+            accounts = core_models.Account.objects.filter(
+                orcid__in=orcid_values,
             )
-        except cls.DoesNotExist:
-            try:
-                account = core_models.Account.objects.get(
-                    orcid__contains=orcid,
-                )
-                author = account.snapshot_as_author(article)
+            # Several accounts with the same ORCID are ambiguous: link none.
+            if accounts.count() == 1:
+                author = accounts.first().snapshot_as_author(article)
                 created = True
-            except core_models.Account.DoesNotExist:
-                author = None
 
         return author, created
 
@@ -3299,7 +3297,9 @@ class CreditRecord(AbstractLastModifiedModel):
         return CREDIT_ROLE_CHOICES
 
 
-class Section(AbstractLastModifiedModel):
+class Section(model_utils.AbstractSiteChild, AbstractLastModifiedModel):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         "journal.Journal",
         on_delete=models.CASCADE,
@@ -3401,7 +3401,7 @@ class Section(AbstractLastModifiedModel):
         return self.name
 
 
-class Licence(AbstractLastModifiedModel):
+class Licence(model_utils.AbstractSiteChild, AbstractLastModifiedModel):
     journal = models.ForeignKey(
         "journal.Journal", null=True, blank=True, on_delete=models.SET_NULL
     )
@@ -3466,7 +3466,7 @@ def width_choices():
     )
 
 
-class Field(models.Model):
+class Field(model_utils.AbstractSiteChild, models.Model):
     journal = models.ForeignKey(
         "journal.Journal",
         blank=True,

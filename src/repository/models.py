@@ -499,7 +499,7 @@ class Repository(model_utils.AbstractSiteModel):
         )
 
 
-class RepositoryOrganisationUnit(models.Model):
+class RepositoryOrganisationUnit(model_utils.AbstractSiteChild, models.Model):
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -555,7 +555,9 @@ class RepositoryOrganisationUnit(models.Model):
         return ancestors
 
 
-class RepositoryRole(models.Model):
+class RepositoryRole(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -577,7 +579,9 @@ class RepositoryRole(models.Model):
         )
 
 
-class RepositoryField(models.Model):
+class RepositoryField(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -884,7 +888,8 @@ class PreprintSearchManager(model_utils.BaseSearchManagerMixin):
             return cursor.mogrify(sql, params).decode()
 
 
-class Preprint(models.Model):
+class Preprint(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
     objects = PreprintSearchManager()
 
     repository = models.ForeignKey(
@@ -1313,7 +1318,7 @@ class Preprint(models.Model):
         return None
 
 
-class RepositorySubmissionType(models.Model):
+class RepositorySubmissionType(model_utils.AbstractSiteChild, models.Model):
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -1917,7 +1922,9 @@ class Comment(models.Model):
         self.save()
 
 
-class Subject(models.Model):
+class Subject(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         Repository,
         on_delete=models.CASCADE,
@@ -2228,7 +2235,9 @@ def review_status_choices():
     )
 
 
-class ReviewRecommendation(models.Model):
+class ReviewRecommendation(model_utils.AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "repository"
+
     repository = models.ForeignKey(
         "Repository",
         on_delete=models.CASCADE,

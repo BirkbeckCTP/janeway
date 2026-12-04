@@ -264,9 +264,7 @@ class RegistrationForm(forms.ModelForm, CaptchaForm):
             "middle_name",
             "last_name",
             "suffix",
-            "orcid",
         )
-        widgets = {"orcid": forms.HiddenInput()}
 
     def __init__(self, *args, **kwargs):
         self.journal = kwargs.pop("journal", None)
@@ -390,6 +388,7 @@ class EditAccountForm(forms.ModelForm):
             "password",
             "is_superuser",
             "enable_digest",
+            "orcid",
         )
         widgets = {
             "biography": TinyMCE,

@@ -465,6 +465,8 @@ DUMMY_EMAIL_DOMAIN = "@journal.com"
 
 # Settings for use with Mailgun
 MAILGUN_ACCESS_KEY = ""
+# Mailgun's HTTP webhook signing key. When set, webhook calls must be signed.
+MAILGUN_WEBHOOK_SIGNING_KEY = ""
 MAILGUN_SERVER_NAME = ""
 MAILGUN_REQUIRE_TLS = False
 ENABLE_ENHANCED_MAILGUN_FEATURES = False  # Enables email tracking
