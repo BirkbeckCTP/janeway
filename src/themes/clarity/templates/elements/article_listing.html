@@ -1,0 +1,102 @@
+{% load i18n %}
+{% load static %}
+{% load dates %}
+{% load alt_text %}
+
+<article class="article-item" aria-label="{{ article.stripped_title }}">
+    <div class="row align-items-start">
+        {% if not journal_settings.article.disable_article_thumbnails %}
+            <div class="col-auto d-none d-md-block">
+                <div class="thumbnail-container">
+                    {% if article.thumbnail_image_file %}
+                        <img src="{% url 'article_file_download' 'id' article.id article.thumbnail_image_file.id %}"
+                             alt="{% get_alt_text obj=article.thumbnail_image_file default=article.title|thumbnail_alt %}"
+                             class="article-thumbnail"
+                             onerror="this.parentElement.classList.add('fallback-active');">
+                    {% elif request.journal.thumbnail_image %}
+                        {% blocktrans with name=request.journal asvar default_alt %}{{ name }} thumbnail icon{% endblocktrans %}{% get_alt_text obj=request.journal.thumbnail_image default=default_alt as thumbnail_alt_text %}<img src="{% url 'journal_cover_download' %}"
+                             class="article-thumbnail"
+                             onerror="this.parentElement.classList.add('fallback-active');" alt="{{ thumbnail_alt_text }}">
+                    {% else %}
+                        <img src="{% static 'common/img/icons/article.png' %}"
+                             alt=""
+                             class="article-thumbnail"
+                             onerror="this.parentElement.classList.add('fallback-active');">
+                    {% endif %}
+                    <div class="thumbnail-fallback">
+                        <span>{{ request.journal.code|upper }}</span>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+        <div class="col">
+            {% if article_group_label %}<h3 class="article-subgroup">{{ article_group_label }}</h3>{% endif %}
+            {% if article.is_remote %}
+                <a href="{{ article.remote_url }}" target="_blank" class="article-link">
+                    {% if level == "deep" %}
+                        <h4 class="article-title">{{ article.safe_title_html }}&nbsp;{% include "elements/icons/link_external.html" %}</h4>
+                    {% elif level == "shallow" %}
+                        <h3 class="article-title">{{ article.safe_title_html }}&nbsp;{% include "elements/icons/link_external.html" %}</h3>
+                    {% else %}
+                        <h2 class="article-title">{{ article.safe_title_html }}&nbsp;{% include "elements/icons/link_external.html" %}</h2>
+                    {% endif %}
+                </a>
+            {% else %}
+                <a href="{{ article.url }}" class="article-link">
+                    {% if level == "deep" %}
+                        <h4 class="article-title">{{ article.safe_title_html }}</h4>
+                    {% elif level == "shallow" %}
+                        <h3 class="article-title">{{ article.safe_title_html }}</h3>
+                    {% else %}
+                        <h2 class="article-title">{{ article.safe_title_html }}</h2>
+                    {% endif %}
+                </a>
+            {% endif %}
+
+            <ul class="list-inline article-authors" aria-label="{% trans 'Authors: ' %}">
+                {% for author in article.frozen_authors.all %}
+                    <li class="list-inline-item">
+                        {% if forloop.last and article.frozen_authors.all|length > 1 %}{% trans 'and' %} {% endif %}
+                        {{ author.full_name }}{% if not forloop.last %}{% if not forloop.counter == article.frozen_authors.all|length|add:-1 %},{% endif %}{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+
+            <ul class="list-inline article-meta" aria-label="{% trans 'Article metadata' %}">
+                <li class="list-inline-item meta-item">
+                    <i aria-hidden="true" class="fa fa-calendar"></i>
+                    <time datetime="{{ article.date_published|date:"Y-m-d" }}">
+                        {{ article.date_published|date_human }}
+                    </time>
+                </li>
+                {% if article.issue %}
+                    <li class="list-inline-item">
+                        <a href="{{ article.issue.url }}" class="meta-item issue-link">
+                            <i aria-hidden="true" class="fa fa-book"></i>
+                            {{ article.issue_title }}
+                        </a>
+                    </li>
+                {% endif %}
+                {% if article.section %}
+                    <li class="list-inline-item meta-item">
+                        <i aria-hidden="true" class="fa fa-tag"></i> {{ article.section.name }}
+                    </li>
+                {% endif %}
+            </ul>
+
+            {% if article.issues.count > 1 %}
+                <div class="additional-issues">
+                    <p class="also-part-of"><i aria-hidden="true" class="fa fa-info-circle"></i> {% trans 'Also a part of:'%}</p>
+                    {% for other in article.issues.all %}
+                        {% if other != article.issue %}
+                            <a class="additional-issue-link" href="{{ other.url }}">
+                                <i aria-hidden="true" class="fa fa-book"></i>
+                                {{other.issue_type.pretty_name}}: {{ other.display_title }}
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</article>

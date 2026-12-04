@@ -1,16 +1,17 @@
 {% load static %}
 {% load hooks %}
 {% load i18n %}
-<html>
+<html lang="{{ request.current_language }}">
 <head>
   <title>
     {% include "common/elements/journal/article_title.html" %}
   </title>
     {% include "elements/article_meta_tags.html" %}
+    {% include "common/elements/journal/print_head.html" %}
 </head>
 <body>
 <p class="uppercase">{{ article.section.name }}</p>
-<h3>{{ article.title|safe }}</h3>
+<h1>{{ article.safe_title_html }}</h1>
 {% if article.frozen_authors.exists %}
   <p>
     <strong>
@@ -25,9 +26,14 @@
 {% endif %}
 
 <h2>{% trans "Abstract" %}</h2>
-<p>{{ article.abstract | safe }}</p>
+<p>{{ article.safe_abstract_html }}</p>
 {% if article.keywords %}
-    <p><strong>{% trans "Keywords" %}:</strong> {% for keyword in article.keywords.all %}{{ keyword.word }}{% if not forloop.last %}, {% endif %}{% endfor %}
+    <p><strong>{% trans "Keywords" %}:</strong>
+      <ul class="list-inline comma-sep">
+        {% for keyword in article.keywords.all %}
+          <li>{{ keyword.word }}</li>
+        {% endfor %}
+      </ul>
     </p>{% endif %}
 <p><strong>{% trans "How to Cite" %}:</strong>
     {% include "elements/journal/how_to_cite.html" with article=article %}

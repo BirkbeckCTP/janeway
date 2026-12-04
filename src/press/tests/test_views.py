@@ -3,11 +3,13 @@ __author__ = "Open Library of Humanities"
 __license__ = "AGPL v3"
 __maintainer__ = "Open Library of Humanities"
 
-from django.shortcuts import reverse
-from django.test import Client, TestCase, override_settings
+from django.contrib.contenttypes.models import ContentType
+from django.urls import reverse
+from django.test import TestCase, override_settings
 
 from core import models as core_models
 from press import views as press_views
+from utils import models as utils_models
 from utils.testing import helpers
 
 
@@ -22,6 +24,11 @@ class PressViewTestsWithData(TestCase):
         cls.press_manager.is_active = True
         cls.press_manager.is_staff = True
         cls.press_manager.save()
+        cls.contact_person = helpers.create_contact_person(
+            cls.press_manager,
+            cls.press,
+        )
+        cls.press_content_type = ContentType.objects.get_for_model(cls.press)
 
 
 class URLWithReturnTests(PressViewTestsWithData):
@@ -91,3 +98,56 @@ class MergeUsersPermissionTests(PressViewTestsWithData):
         response = self.merge(self.press_manager, one, two)
         self.assertEqual(response.status_code, 302)
         self.assertFalse(core_models.Account.objects.filter(pk=one.pk).exists())
+
+
+class PressContactTests(PressViewTestsWithData):
+    @override_settings(URL_CONFIG="domain")
+    def test_press_contact_GET(self):
+        response = self.client.get(
+            reverse("press_contact"),
+            SERVER_NAME=self.press.domain,
+        )
+        self.assertEqual(
+            self.contact_person.account.email,
+            response.context["contacts"][0].account.email,
+        )
+        self.assertEqual(
+            [(self.contact_person.pk, self.contact_person.account.full_name())],
+            response.context["contact_form"].fields["contact_person"].choices,
+        )
+        self.assertTemplateUsed("press/journal/contact.html")
+
+    @override_settings(URL_CONFIG="domain")
+    def test_journal_contact_view_redirects_to_press_contact_when_no_journal(self):
+        """
+        The tested behavior is for backwards compatibility,
+        since the press used to use the journal 'contact' view.
+        """
+        response = self.client.get(
+            reverse("contact"),
+            SERVER_NAME=self.press.domain,
+            follow=True,
+        )
+        self.assertIn((reverse("press_contact"), 302), response.redirect_chain)
+
+    @override_settings(URL_CONFIG="domain")
+    @override_settings(CAPTCHA_TYPE="")
+    def test_press_contact_POST(self):
+        post_data = {
+            "contact_person": self.contact_person.pk,
+            "sender": "santa@example.org",
+            "subject": "Merry Christmas",
+            "body": "Tis the season\nTo be jolly",
+        }
+        self.client.post(
+            reverse("press_contact"),
+            post_data,
+            SERVER_NAME=self.press.domain,
+        )
+        self.assertTrue(
+            utils_models.LogEntry.objects.filter(
+                actor_email="santa@example.org",
+                content_type=self.press_content_type,
+                object_id=self.press.pk,
+            ).exists()
+        )

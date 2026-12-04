@@ -36,6 +36,7 @@ from core import (
     email,
     models as core_models,
 )
+from core.templatetags.latex_mathml import to_mathml
 from review import models
 from review.const import EditorialDecisions as ED
 from events import logic as event_logic
@@ -234,11 +235,12 @@ def get_article_details_for_review(article):
         <b>Section</b>: {section}<br />
         <b>Keywords</b>: {keywords}<br />
         <b>Abstract</b>:<br />
-            {article.abstract}<br />
+            {abstract}<br />
         """.format(
         article=article,
         section=article.section.name if article.section else None,
         keywords=", ".join(kw.word for kw in article.keywords.all()),
+        abstract=article.safe_abstract_html,
     )
     return mark_safe(detail_string)
 
@@ -585,6 +587,16 @@ def handle_decision_action(article, draft, request):
         article.stage = submission_models.STAGE_UNDER_REVISION
         article.save()
 
+        event_logic.Events.raise_event(
+            event_logic.Events.ON_REVISIONS_REQUESTED,
+            **{
+                "article": article,
+                "revision": revision,
+                "request": request,
+            },
+        )
+
+        kwargs["user_message_content"] = revision_rendered_template
         kwargs["revision"] = revision
         event_logic.Events.raise_event(
             event_logic.Events.ON_REVISIONS_REQUESTED_NOTIFY,

@@ -1,0 +1,29 @@
+{% load static %}
+{% load i18n %}
+
+<div class="col s12 m4">
+  <div class="card">
+    {% if not journal_settings.article.disable_article_large_image %}
+      <div class="material-banner">
+        <img
+          src="{{ article.best_large_image_url }}"
+          alt="{{ article.best_large_image_alt_text }}"
+          class="material-banner-image"
+        />
+      </div>
+    {% endif %}
+    <div class="card-content">
+      <h3 class="card-title margin-block-0">
+        {% if article.is_remote %}
+          <a href="{{ article.remote_url }}" target="_blank">
+            {{ article.safe_title_html }}
+            {% include "elements/icons/link_external.html" %}
+          </a>
+        {% else %}
+          <a href="{{ article.url }}"> {{ article.safe_title_html }} </a>
+        {% endif %}
+      </h3>
+      <p class="card-text">{{ article.author_list }}</p>
+    </div>
+  </div>
+</div>

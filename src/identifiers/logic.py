@@ -14,13 +14,9 @@ import warnings
 
 from django.urls import reverse
 from django.template.loader import render_to_string
-from django.utils.http import urlencode
-from django.utils.html import strip_tags
 from django.conf import settings
-from django.contrib import messages
-from django.utils import timezone
+from django.shortcuts import get_object_or_404
 
-import sys
 from utils import models as util_models
 from utils.function_cache import cache
 from utils.logger import get_logger
@@ -28,7 +24,10 @@ from utils.shared import clear_cache
 from utils import setting_handler, render_template
 from crossref.restful import Depositor
 from identifiers import models
+from journal import models as journal_models
 from submission import models as submission_models
+from repository import models as repository_models
+
 
 logger = get_logger(__name__)
 
@@ -39,17 +38,25 @@ def register_crossref_doi(identifier):
     return register_batch_of_crossref_dois([identifier.article])
 
 
-def register_batch_of_crossref_dois(articles, **kwargs):
+def check_deposits_from_same_journal(articles):
     journals = set([article.journal for article in articles])
     if len(journals) > 1:
-        status = "Articles must all be from the same journal"
-        error = True
+        return "Articles must all be from the same journal", True, journals
+    return "All articles from same journal", False, journals
+
+
+def register_batch_of_crossref_dois(articles, **kwargs):
+    status, error, journals = check_deposits_from_same_journal(articles)
+    if error:
         logger.debug(status)
         return status, error
     else:
         journal = journals.pop()
 
     use_crossref, test_mode, missing_settings = check_crossref_settings(journal)
+
+    if journal.status == journal_models.Journal.PublishingStatus.TEST:
+        test_mode = True
 
     if use_crossref and not missing_settings:
         mode = "test" if test_mode else "live"
@@ -113,20 +120,33 @@ def check_crossref_settings(journal):
 
 
 @cache(30)
-def get_poll_settings(journal):
-    test_mode = (
-        setting_handler.get_setting(
-            "Identifiers", "crossref_test", journal
+def get_poll_settings(parent_object):
+    if isinstance(parent_object, journal_models.Journal):
+        test_mode = (
+            setting_handler.get_setting(
+                "Identifiers",
+                "crossref_test",
+                parent_object,
+            ).processed_value
+            or settings.DEBUG
+        )
+        username = setting_handler.get_setting(
+            "Identifiers",
+            "crossref_username",
+            parent_object,
         ).processed_value
-        or settings.DEBUG
-    )
-    username = setting_handler.get_setting(
-        "Identifiers", "crossref_username", journal
-    ).processed_value
-    password = setting_handler.get_setting(
-        "Identifiers", "crossref_password", journal
-    ).processed_value
-    return test_mode, username, password
+        password = setting_handler.get_setting(
+            "Identifiers",
+            "crossref_password",
+            parent_object,
+        ).processed_value
+        return test_mode, username, password
+    elif isinstance(parent_object, repository_models.Repository):
+        return (
+            parent_object.crossref_test_mode,
+            parent_object.crossref_username,
+            parent_object.crossref_password,
+        )
 
 
 def get_dois_for_articles(articles, create=False):
@@ -263,6 +283,18 @@ def register_crossref_component(article, xml, supp_file):
         )
 
 
+def create_crossref_preprint_doi_batch_context(repository, identifiers):
+    versions = [
+        ident.preprint_version for ident in identifiers if ident.preprint_version
+    ]
+    return {
+        "batch_id": uuid4(),
+        "now": datetime.datetime.now(),
+        "repository": repository,
+        "versions": versions,
+    }
+
+
 def create_crossref_doi_batch_context(journal, identifiers):
     timestamp_suffix = journal.get_setting(
         "crossref",
@@ -380,17 +412,13 @@ def create_crossref_journal_context(
 def create_crossref_article_context(article, identifier=None):
     template_context = {
         "id": article.pk,
-        "title": "{0}{1}{2}".format(
-            article.title,
-            " " if article.subtitle is not None else "",
-            article.subtitle if article.subtitle is not None else "",
-        ),
+        "stripped_title": article.stripped_title,
         "doi": identifier.identifier
         if identifier
         else render_doi_from_pattern(article),
         "url": article.url,
         "authors": article.frozenauthor_set.all(),
-        "abstract": strip_tags(article.abstract or ""),
+        "safe_abstract_jats": article.safe_abstract_jats,
         "date_accepted": article.date_accepted,
         "date_published": article.date_published,
         "license": article.license.url if article.license else "",
@@ -786,3 +814,41 @@ def auto_assign_issue_doi(issue):
 
 def on_article_assign_to_issue(article, issue, user):
     auto_assign_issue_doi(issue)
+
+
+def get_object_by_content_type(content_type, object_id, request):
+    """
+    Fetches either an Article or a Preprint based on the content type.
+    """
+    if content_type == "article":
+        return get_object_or_404(
+            submission_models.Article,
+            pk=object_id,
+            journal=request.journal,
+        )
+    else:
+        return get_object_or_404(
+            repository_models.Preprint,
+            pk=object_id,
+            repository=request.repository,
+        )
+
+
+def get_identifier_by_content_type(content_type, obj, identifier_id, id_type=None):
+    """
+    Fetches the Identifier for either an Article or a Preprint.
+    """
+    if content_type == "article":
+        return get_object_or_404(
+            models.Identifier,
+            pk=identifier_id,
+            article=obj,
+            **({"id_type": id_type} if id_type else {}),
+        )
+    else:
+        return get_object_or_404(
+            models.Identifier,
+            pk=identifier_id,
+            preprint_version__preprint=obj,
+            **({"id_type": id_type} if id_type else {}),
+        )

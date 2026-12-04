@@ -1,0 +1,11 @@
+<li>
+    <a href="{% url 'typesetting_articles' %}">Articles in Typesetting</a>
+</li>
+
+{% if article %}
+    <li>
+        <a href="{% url 'typesetting_article' article.pk %}">
+          {{ article.safe_title_html }}
+        </a>
+    </li>
+{% endif %}

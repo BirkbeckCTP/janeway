@@ -49,7 +49,7 @@ from security.decorators import (
     user_has_completed_review_for_article,
 )
 from submission import models as submission_models, forms as submission_forms
-from utils import models as util_models, ithenticate, shared, setting_handler
+from utils import models as util_models, shared, setting_handler
 from core.model_utils import get_site_object_or_404
 from utils.logger import get_logger
 
@@ -112,7 +112,7 @@ def unassigned(request):
 @editor_user_required
 def unassigned_article(request, article_id):
     """
-    Displays metadata of an individual article, can send details to Crosscheck for reporting.
+    Displays metadata of an individual article.
     :param request: HttpRequest object
     :param article_id: Article PK
     :return: HttpResponse or Redirect if POST
@@ -122,30 +122,6 @@ def unassigned_article(request, article_id):
         pk=article_id,
         journal=request.journal,
     )
-
-    if article.ithenticate_id and not article.ithenticate_score:
-        ithenticate.fetch_percentage(request.journal, [article])
-
-    if "crosscheck" in request.POST:
-        file_id = request.POST.get("crosscheck")
-        file = get_object_or_404(core_models.File, pk=file_id)
-        try:
-            id = ithenticate.send_to_ithenticate(article, file)
-            article.ithenticate_id = id
-            article.save()
-        except AssertionError:
-            messages.add_message(
-                request,
-                messages.ERROR,
-                "Error returned by iThenticate. Check login details and API status.",
-            )
-
-        return redirect(
-            reverse(
-                "review_unassigned_article",
-                kwargs={"article_id": article.pk},
-            )
-        )
 
     current_editors = [
         assignment.editor.pk
@@ -211,29 +187,6 @@ def add_projected_issue(request, article_id):
     context = {
         "article": article,
         "form": form,
-    }
-
-    return render(request, template, context)
-
-
-@editor_user_required
-def view_ithenticate_report(request, article_id):
-    """Allows editor to view similarity report."""
-    article = get_object_or_404(
-        submission_models.Article,
-        pk=article_id,
-        ithenticate_id__isnull=False,
-        journal=request.journal,
-    )
-
-    ithenticate_url = ithenticate.fetch_url(article)
-
-    if ithenticate_url:
-        return redirect(ithenticate_url)
-
-    template = "review/ithenticate_failure.html"
-    context = {
-        "article": article,
     }
 
     return render(request, template, context)
@@ -333,7 +286,7 @@ def unassign_editor(request, article_id, editor_id):
 
         if form.is_valid() or skip:
             kwargs = {
-                "email_data": form.as_dataclass(),
+                "email_data": form.as_dataclass() if form.is_valid() else None,
                 "assignment": assignment,
                 "request": request,
                 "skip": skip,
@@ -389,6 +342,7 @@ def assignment_notification(request, article_id, editor_id):
     )
 
     email_context = logic.get_assignment_context(request, article, editor, assignment)
+
     form = core_forms.SettingEmailForm(
         setting_name="editor_assignment",
         email_context=email_context,
@@ -403,17 +357,22 @@ def assignment_notification(request, article_id, editor_id):
             email_context=email_context,
             request=request,
         )
-        if form.is_valid():
+        skip = request.POST.get("skip")
+        form_valid = form.is_valid()
+        if skip or form_valid:
             kwargs = {
                 "editor_assignment": assignment,
                 "request": request,
-                "skip": request.POST.get("skip"),
+                "skip": skip,
                 "email_data": form.as_dataclass(),
             }
 
             event_logic.Events.raise_event(
                 event_logic.Events.ON_EDITOR_MANUALLY_ASSIGNED, **kwargs
             )
+
+            assignment.notified = True
+            assignment.save()
 
             if request.GET.get("return", None):
                 return redirect(request.GET.get("return"))
@@ -426,7 +385,7 @@ def assignment_notification(request, article_id, editor_id):
 
     template = "review/assignment_notification.html"
     context = {
-        "article": article_id,
+        "article": article,
         "editor": editor,
         "assignment": assignment,
         "form": form,
@@ -1071,6 +1030,12 @@ def do_review(request, assignment_id):
                 if not assignment.date_accepted:
                     assignment.date_accepted = timezone.now()
 
+                if request.journal.get_setting(
+                    "general",
+                    "default_review_visible_to_author",
+                ):
+                    assignment.for_author_consumption = True
+
                 assignment.save()
 
                 kwargs = {"review_assignment": assignment, "request": request}
@@ -1342,24 +1307,30 @@ def notify_reviewer(request, article_id, review_id):
     email_context = logic.get_reviewer_notification_context(
         request, article, request.user, review
     )
+    one_click_access = setting_handler.get_setting(
+        "general", "enable_one_click_access", request.journal
+    ).value
+    expected_url = email_context["review_url"] if one_click_access else None
 
-    form = core_forms.SettingEmailForm(
+    form = forms.ReviewerNotificationForm(
         setting_name="review_assignment",
         email_context=email_context,
+        expected_url=expected_url,
         request=request,
     )
 
     if request.POST:
         skip = request.POST.get("skip")
-        form = core_forms.SettingEmailForm(
+        form = forms.ReviewerNotificationForm(
             request.POST,
             request.FILES,
             setting_name="review_assignment",
             email_context=email_context,
+            expected_url=expected_url,
             request=request,
         )
-
-        if form.is_valid() or skip:
+        form.is_valid()
+        if skip or form.is_confirmed():
             kwargs = {
                 "email_data": form.as_dataclass(),
                 "review_assignment": review,
@@ -1374,7 +1345,26 @@ def notify_reviewer(request, article_id, review_id):
             review.date_requested = timezone.now()
             review.save()
 
-        return redirect(reverse("review_in_review", kwargs={"article_id": article_id}))
+            if skip:
+                messages.add_message(
+                    request,
+                    messages.SUCCESS,
+                    "{} added as a reviewer (notification skipped).".format(
+                        review.reviewer.full_name()
+                    ),
+                )
+            else:
+                messages.add_message(
+                    request,
+                    messages.SUCCESS,
+                    "{} added as a reviewer and notified.".format(
+                        review.reviewer.full_name()
+                    ),
+                )
+
+            return redirect(
+                reverse("review_in_review", kwargs={"article_id": article_id})
+            )
 
     template = "review/notify_reviewer.html"
     context = {
@@ -2092,6 +2082,16 @@ def request_revisions(request, article_id):
             article.stage = submission_models.STAGE_UNDER_REVISION
             article.save()
 
+            kwargs = {
+                "article": article,
+                "revision": revision_request,
+                "request": request,
+            }
+            event_logic.Events.raise_event(
+                event_logic.Events.ON_REVISIONS_REQUESTED,
+                **kwargs,
+            )
+
             return redirect(
                 reverse(
                     "request_revisions_notification",
@@ -2645,10 +2645,12 @@ def draft_decision(request, article_id):
     drafts = models.DecisionDraft.objects.filter(article=article)
     message_to_editor = logic.get_draft_email_message(request, article)
     editors = request.journal.editors()
+    assigned_editors = article.editor_list()
 
     form = forms.DraftDecisionForm(
         message_to_editor=message_to_editor,
         editors=editors,
+        assigned_editors=assigned_editors,
         initial={
             "revision_request_due_date": timezone.now() + timedelta(days=14),
         },
@@ -2672,6 +2674,7 @@ def draft_decision(request, article_id):
             form = forms.DraftDecisionForm(
                 request.POST,
                 editors=editors,
+                assigned_editors=assigned_editors,
                 message_to_editor=message_to_editor,
             )
 
@@ -2838,9 +2841,11 @@ def edit_draft_decision(request, article_id, draft_id):
     )
     drafts = models.DecisionDraft.objects.filter(article=article)
     editors = request.journal.editors()
+    assigned_editors = article.editor_list()
     form = forms.DraftDecisionForm(
         instance=draft,
         editors=editors,
+        assigned_editors=assigned_editors,
     )
 
     if request.POST:
@@ -2848,6 +2853,7 @@ def edit_draft_decision(request, article_id, draft_id):
             request.POST,
             instance=draft,
             editors=editors,
+            assigned_editors=assigned_editors,
         )
 
         if form.is_valid():
@@ -3088,6 +3094,7 @@ def hypothesis_review(request, assignment_id):
         "assignment": assignment,
         "pdf": pdf,
         "grant_token": grant_token,
+        "access_code": access_code,
         "authority": settings.HYPOTHESIS_CLIENT_AUTHORITY,
     }
 

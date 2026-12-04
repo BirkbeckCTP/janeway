@@ -2,114 +2,78 @@
 {% load static %}
 {% load i18n %}
 {% load foundation %}
-{% load field %}
+{% load field dict %}
 
 {% block title-section %}
-    Submit {{ request.repository.object_name }}
+  Create a new {{ request.repository.object_name }}
 {% endblock %}
 
 {% block breadcrumbs %}
-{% include "admin/elements/breadcrumbs/repository_submission.html" with start=True %}
+  {% include "admin/elements/breadcrumbs/repository_submission.html" with start=True %}
 {% endblock %}
 
 
 {% block body %}
-    <div class="box">
-        <div class="row expanded">
-            <form method="POST">
-                {% csrf_token %}
-                <div class="large-6 columns end">
-                    <div class="row">
-                        <div class="title-area">
-                            <h2>{% trans "Submission Agreement" %}</h2>
-                        </div>
-                        {% include "elements/forms/errors.html" with form=form %}
-                        <div class="large-12 columns">
-                            <div class="row expanded">
-                                <div class="large-12 columns">
-                                    {{ request.repository.submission_agreement|safe }}
-                                    {{ form.submission_agreement }}<label for="id_submission_agreement">You must agree to the above in order to continue.</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="title-area">
-                            <h2>{% trans "Metadata" %}</h2>
-                        </div>
-                        <div class="large-12 columns">
-                            {{ form.title|foundation }}
-                        </div>
-                        <div class="large-12 columns">
-                            {{ form.abstract|foundation }}
+  <div class="box">
+    <div class="row expanded">
+      <form method="POST">
+        {% csrf_token %}
+        <div class="large-6 columns end">
+          <div class="title-area">
+            <h2>{% trans "Submission Agreement" %}</h2>
+          </div>
 
-                        </div>
-                        <div class="large-12 columns error">
-                            {{ form.license|foundation }}
-                        </div>
-                        <div class="large-12 columns error">
-                            {{ form.doi|foundation }}
-                        </div>
+          {% include "elements/forms/errors.html" with form=form %}
+          <div class="bs-callout bs-callout-primary" id="submission-agreement-text">
+            {{ request.repository.submission_agreement|safe }}
+            {{ form.submission_agreement }}
+            <label for="id_submission_agreement">
+              You must agree to the above in order to continue.
+            </label>
+          </div>
 
-                        <div class="large-12 columns">
-                            <div class="row expanded">
-                                <div class="large-12 columns">
-                                    <label for="id_subject">{{ form.subject.label }}<span class="red">*</span></label>
-                                    <ul class="tree">
-                                        {% include "admin/elements/repository/tree.html" with subjects=request.repository.top_level_subjects %}
-                                    </ul>
-                                    <p class="help-text">
-                                        Press the Caret (>) to view child subjects.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+          <div class="title-area">
+            <h2>{% trans "Submission Type" %}</h2>
+          </div>
+          <p>{{ form.submission_type.label }}</p>
 
-                        <div class="large-12 columns">
-                            <div class="row expanded">
-                                <div class="large-12 columns">
-                                    <label for="id_keywords">Keywords</label>
-                                    {{ form.keywords }}
-                                    <p class="help-text">{% trans "Hit Enter to add a new keyword." %}</p>
-                                </div>
-                            </div>
-                        </div>
-                        {% if additional_fields %}
-                            {% for additional_field in additional_fields %}
-                                {% get_form_field form additional_field.name as field %}
-                                <div class="{{ field.field.widget.attrs.div_class }} columns">
-                                    {{ field|foundation }}
-                                </div>
-                            {% endfor %}
-                        {% endif %}
+          <div class="custom-radio-group">
+            {% for radio in form.submission_type %}
+              <label class="custom-radio">
+                {{ radio.tag }}
+                {{ radio.choice_label }}
+              </label>
+            {% endfor %}
+          </div>
 
-                        <div class="large-12 columns">
-                            {{ form.comments_editor|foundation }}
-                        </div>
+          {% if "organisation_unit" in form.fields %}
+          <div class="title-area">
+            <h2>{{ request.repository.rou_default_name }}</h2>
+          </div>
 
-                        <div class="large-12 columns">
-                            <div class="row">
-                                <div class="large-12 columns">
-                                    <button class="button pull-right" type="submit" name="start_submission"><i
-                                            class="fa fa-check">&nbsp;</i>{% trans "Complete Step 1 of 4" %}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </form>
-            <div class="large-6 columns">
-                <div class="title-area">
-                    <h2>Information</h2>
-                </div>
-                <div class="content">
-                    {{ request.repository.start|safe }}
-                </div>
-            </div>
+          <p>{{ form.organisation_unit.help_text }}</p>
+          <div class="custom-radio-group">
+{% for radio in form.organisation_unit %}
+  {% with radio.data.value|stringformat:"s" as val %}
+    {% with form.ou_depth_map|get:val as depth %}
+      <label class="custom-radio ou-depth" style="--ou-depth: {{ depth }};">
+        {{ radio.tag }}
+        {{ radio.choice_label }}
+      </label>
+    {% endwith %}
+  {% endwith %}
+{% endfor %}
+
+</div>
+          {% endif %}
+
+
+          <button class="button pull-right spacer-top-20" type="submit"
+                  name="start_submission">
+            <i class="fa fa-check">&nbsp;</i>{% trans "Complete Step 1 of 4" %}
+          </button>
         </div>
+      </form>
     </div>
-{% endblock %}
-
-{% block js %}
-    {{ form.media }}
-    <script type="text/javascript" src="{% static 'common/js/tree.js' %}" ></script>
+  </div>
 {% endblock %}

@@ -2,6 +2,7 @@
 {% load static %}
 {% load hooks %}
 {% load i18n %}
+{% load dates %}
 
 {% block title %}
   {% include "common/elements/journal/article_title.html" %}
@@ -12,97 +13,81 @@
     {% include "elements/article_meta_tags.html" %}
 {% endblock %}
 
-{% block body %}
+{% block reading_options_bar %}
+    {% include "common/elements/journal/reading_options_bar.html" %}
+{% endblock reading_options_bar %}
 
+{% block body %}
     <div id="article_opener" class="row">
     {% if not journal_settings.article.disable_article_large_image %}
         <div class="col-md-12">
-            <div class="card">
-                    <img class="card-img img-fluid article-img"
-                        {% if article.large_image_file.id %}
-                         src="{% url 'article_file_download' 'id' article.id article.large_image_file.id %}"
-                        {% elif article.issue.large_image %}
-                         src="{{ article.issue.large_image.url }}"
-                        {% elif journal.default_large_image %}
-                         src="{{ journal.default_large_image.url }}"
-                        {% else %}
-                         src=""
-                        {% endif %}
-                         alt="{{ article.title | striptags }}">
-                <div class="card-img-overlay white-text">
-                    <div class="card-text">
-                        <p class="text-uppercase">{{ article.section.name }}</p>
-                        <h1 class="card-title align-text-bottom article-title">{{ article.title|safe }}</h1>
-                        {% include "elements/journal/article_authors_compact.html" with limit=10 %}
-                    </div>
-                </div>
+          <div class="card">
+            <div class="clean-banner">
+              <img class="clean-banner-image"
+                src="{{ article.best_large_image_url }}"
+                alt="{% get_alt_text obj=article.large_image_file file_path=article.issue.large_image default=article.title|banner_alt %}">
             </div>
+            <div class="card-text padding-block-1 padding-inline-1">
+                        <p class="text-uppercase">{{ article.section.name }}</p>
+                        <h1 class="card-title align-text-bottom article-title">
+                          {{ article.safe_title_html }}
+                        </h1>
+                        {% include "elements/journal/article_authors_compact.html" with limit=10 %}
+            </div>
+          </div>
         </div>
     {% endif %}
+
     </div>
+
     <div id="article_metadata" class="row">
 
         <div class="col-md-7">
-            <div id="article">
+            <div id="article" class="text-format-region">
                 {% if journal_settings.article.disable_article_large_image %}
                     <small>{{ article.section.name }}</small>
-                    <h3>{{ article.title|safe }}</h3>
+                    <h1>{{ article.safe_title_html }}</h1>
                 {% endif %}
                 {% if article.abstract and article.abstract != '' %}
                     <h2>{% trans "Abstract" %}</h2>
-                    <p>{{ article.abstract | safe }}</p>
+                    <p>{{ article.safe_abstract_html }}</p>
                 {% endif %}
-                {% if article.keywords and article.keywords.count > 0 %}
-                    <h3>{% trans "Keywords" %}:</h3>
-                    <ul class="list-inline">
-                        {% for keyword in article.keywords.all %}
-                            <li class="list-inline-item">
-                                {% if journal_settings.general.keyword_list_page %}
-                                    <a href="{% url 'keyword' keyword.pk %}">
-                                {% endif %}
-                                <span aria-hidden=true>{{ keyword.word }}</span>
-                                <span class="sr-only">{% trans 'Keyword:' %} {{ keyword.word }}</span>
-                                {% if journal_settings.general.keyword_list_page %}
-                                    </a>
-                                {% endif %}
-                            </li>
-                        {% endfor %}
-                    </ul>
+                {% if journal_settings.general.keyword_list_page %}
+                    {% include "elements/journal/article_keywords.html" with keywords=article.keywords linked="True" %}
+                {% else %}
+                    {% include "elements/journal/article_keywords.html" with keywords=article.keywords  %}
                 {% endif %}
                 {% if article.is_published or proofing %}
-                    <p><strong>{% trans "How to Cite" %}:</strong>
-                    <div id="article_how_to_cite">
-                        {{ article.how_to_cite|safe }} </p>
-                    </div>
+                    {% include "elements/journal/cite.html" %}
                 {% endif %}
                 {% if article.rights %}
-                    <p><strong>{% trans "Rights" %}:</strong>
-                        {{ article.rights | safe }} </p>
+                    <h2>{% trans "Rights" %}:</h2>
+                    <p>{{ article.rights | safe }} </p>
                 {% endif %}
                 {% if article.is_published or proofing %}
                     <div class="d-lg-none d-xl-none d-md-none">
-                        <p>
-                            <strong>{% trans 'Downloads' %}</strong><br/>
-                            {% if galleys %}
+                        <h2>{% trans 'Files' %}</h2>
+                        {% if galleys %}
+                            <ul class="list-no-bullet">
                                 {% for galley in galleys %}
-                                    <a href="{% url 'article_download_galley' article.id galley.id %}">{% trans "Download" %} {{ galley.label }}</a>
-                                    <br/>
+                                    <li><a class="target-min" href="{% url 'article_download_galley' article.id galley.id %}">{% trans "Download" %} {{ galley.label }}</a></li>
                                     {% if galley.file.mime_type == 'application/pdf' and journal.view_pdf_button %}
-                                        <a target="_blank"
-                                        href="{% url 'article_view_galley' article.id galley.id %}">View
-                                            PDF</a><br/>
+                                        <li><a class="target-min" href="{% url 'article_view_galley' article.id galley.id %}">
+                                            {% trans 'View'%} PDF
+                                            {% include "elements/icons/link_new_tab.html" %}
+                                        </a></li>
                                     {% endif %}
                                 {% endfor %}
                                 {% if proofing %}
-                                    <p id="note_to_proofreader_1">
+                                    <li id="note_to_proofreader_1">
                                         <i aria-hidden="true" class="fa fa-info"></i>
                                         Note to proofreader: Download links on this page begin to work when the article is published.
-                                    </p>
+                                    </li>
                                 {% endif %}
-                            {% else %}
-                                <p> {% trans 'Downloads are not available for this article.' %}</p>
-                            {% endif %}
-                        </p>
+                            </ul>
+                        {% else %}
+                            <p> {% trans 'Downloads are not available for this article.' %}</p>
+                        {% endif %}
                     </div>
                 {% endif %}
 
@@ -120,17 +105,19 @@
                 {% endif %}
 
                 {% if article_content %}
-                    <div itemprop="articleBody" id="main_article">
-                        {{ article_content|safe }}
-                        <div id="article_footer_block">
-                        {% hook 'article_footer_block' %}
+                    <article>
+                        <div itemprop="articleBody" id="main_article">
+                            {{ article_content|safe }}
+                            <div id="article_footer_block">
+                            {% hook 'article_footer_block' %}
+                            </div>
                         </div>
-                    </div>
+                    </article>
                 {% endif %}
             </div>
         </div>
-
         <div class="col-md-4 offset-md-1 left-bar">
+            <section aria-label="{% trans 'Article Information' %}">
             <div class="article-menu">
                 {% include "common/elements/altmetric_badges.html" with article=article %}
                 {% if article.is_published or proofing %}
@@ -166,85 +153,104 @@
                     {% else %}
                         <p> {% trans 'Downloads are not available for this article.' %}</p>
                     {% endif %}
+                    {% include "elements/journal/share.html" %}
                 {% endif %}
                 {% if article.supplementary_files.all %}
-                    <h2>{% trans "Supplementary Files" %}</h2>
+                    <h3>{% trans "Supplementary Files" %}</h3>
                     <ul>
                         {% for file in article.supplementary_files.all %}
-                            <li><a href="{% url 'article_download_supp_file' article.pk file.pk %}">{{ file.label }}</a>
+                            <li>
+                                <a href="{% url 'article_download_supp_file' article.pk file.pk %}">
+                                    {{ file.label }}
+                                    {% include "elements/icons/link_download.html" %}
+                                </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    <h2>{% trans "Information" %}</h2>
+                    <ul>
+                        {% if journal_settings.article.display_date_submitted and article.date_submitted %}
+                            <li>
+                                {% trans "Submitted on" %} {{ article.date_submitted|date_human }}
                             </li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
-                <h2>{% trans "Information" %}</h2>
-                <ul>
-                    {% if journal_settings.article.display_date_submitted and article.date_submitted %}
-                        <li>
-                            {% trans "Submitted on" %} {{ article.date_submitted|date:"Y-m-d" }}
-                        </li>
-                    {% endif %}
-                    {% if journal_settings.article.display_date_accepted and  article.date_accepted %}
-                        <li>
-                            {% trans "Accepted on" %} {{ article.date_accepted|date:"Y-m-d" }}
-                        </li>
-                    {% endif %}
-                    {% if article.is_published or proofing %}
-                        <li id="article_date_published">
-                            {% trans "Published on" %} {{ article.date_published|date:"Y-m-d" }}
-                        </li>
-                    {% endif %}
-                    {% if article.page_range %}
-                    <li>{% trans "Pages" %}: {{ article.page_range }}</li>
-                    {% endif %}
-                    {% if article.article_number %}
-                    <li>{% trans "Article Number" %}: {{ article.article_number }}</li>
-                    {% endif %}
-                    {% if article.publisher_name %}
-                    <li>{% trans "Publisher" %}: {{ article.publisher_name }}</li>
-                    {% endif %}
-                    {% if article.publication_title %}
-                    <li>{% trans "Original Publication" %}: {{ article.publication_title }}</li>
-                    {% endif %}
-                    {% if article.publication_title %}
-                    <li>{% trans "Original ISSN" %}: {{ article.ISSN_override }}</li>
-                    {% endif %}
-                    {% if article.peer_reviewed %}
-                        <li>{% trans "Peer Reviewed" %}
-                            <i aria-hidden="true" class="fa fa-check-circle"></i>
-                        </li>
-                    {% endif %}
-                    {% if article.license %}
-                    <li>{% trans "License" %} <a href="{{ article.license.url }}" data-toggle="tooltip" data-html="true"
-                                                 title="{{ article.license.text|safe }}">{{ article.license.name }}</a></li>{% endif %}
-                    {% if journal_settings.general.submission_summary and article.non_specialist_summary %}
-                        <li>
-                            <a href="#" data-toggle="modal"
-                               data-target="#summary">{% trans 'Non Specialist Summary' %}</a>
-                        </li>
-                    {% endif %}
-                </ul>
-                {% if article.competing_interests %}
-                <h2>{% trans "Competing Interests" %}</h2>
-                <ul>
-                    <li>{{ article.competing_interests|safe }}</li>
-                </ul>
-                {% endif %}
-                {% for field in article.custom_fields %}
-                <h2>{% trans field.field.name %}</h2>
-                <p>{{ field.answer|safe }}</p>
-                {% endfor %}
-                {% if article.is_published or proofing %}
-
-                    {% if journal_settings.general.open_peer_review %}
-                        {% if article.public_reviews.count > 0 %}
-                            <h2>{% trans "Open Peer Reviews" %}</h2>
-                            <ul>
-                                {% for review in article.public_reviews %}
-                                    <li><a href="#" data-toggle="modal" data-target="#reviewmodal-{{ review.pk }}">Review by {{ review.reviewer.full_name }}</a></li>
-                                {% endfor %}<br/>
-                            </ul>
                         {% endif %}
+                        {% if journal_settings.article.display_date_accepted and  article.date_accepted %}
+                            <li>
+                                {% trans "Accepted on" %} {{ article.date_accepted|date_human }}
+                            </li>
+                        {% endif %}
+                        {% if article.is_published or proofing %}
+                            <li id="article_date_published">
+                                {% trans "Published on" %} {{ article.date_published|date_human }}
+                            </li>
+                        {% endif %}
+                        {% if article.page_range %}
+                        <li>{% trans "Pages" %}: {{ article.page_range }}</li>
+                        {% endif %}
+                        {% if article.article_number %}
+                        <li>{% trans "Article Number" %}: {{ article.article_number }}</li>
+                        {% endif %}
+                        {% if article.publisher_name %}
+                        <li>{% trans "Publisher" %}: {{ article.publisher_name }}</li>
+                        {% endif %}
+                        {% if article.publication_title %}
+                        <li>{% trans "Original Publication" %}: {{ article.publication_title }}</li>
+                        {% endif %}
+                        {% if article.publication_title %}
+                        <li>{% trans "Original ISSN" %}: {{ article.ISSN_override }}</li>
+                        {% endif %}
+                        {% if article.peer_reviewed %}
+                            <li>{% trans "Peer Reviewed" %}
+                                <i aria-hidden="true" class="fa fa-check-circle"></i>
+                            </li>
+                        {% endif %}
+                        {% if article.license %}
+                                <li>{% trans "Licence" %}
+                            <a href="{{ article.license.url }}" data-toggle="tooltip" data-html="true"
+                                       title="{{ article.license.text|safe }}" target="_blank">
+                                {{ article.license.name }}
+                                {% include "elements/icons/link_external.html" %}
+                            </a>
+                        </li>
                     {% endif %}
+                        {% if journal_settings.general.submission_summary and article.non_specialist_summary %}
+                            <li>
+                                <a href="#" data-toggle="modal"
+                                data-target="#summary">
+                               {% trans 'Non Specialist Summary' %}
+                               {% include "elements/icons/link_modal.html" %}
+                            </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                    {% if article.competing_interests %}
+                    <h2>{% trans "Competing Interests" %}</h2>
+                    <ul>
+                        <li>{{ article.competing_interests|safe }}</li>
+                    </ul>
+                    {% endif %}
+                    {% for field in article.custom_fields %}
+                    <h2>{% trans field.field.name %}</h2>
+                    <p>{{ field.answer|safe }}</p>
+                    {% endfor %}
+                    {% if article.is_published or proofing %}
+
+                        {% if journal_settings.general.open_peer_review %}
+                            {% if article.public_reviews.count > 0 %}
+                                <h2>{% trans "Open Peer Reviews" %}</h2>
+                                <ul>
+                                    {% for review in article.public_reviews %}
+                                        <li>
+                                        <a href="#" data-toggle="modal" data-target="#reviewmodal-{{ review.pk }}">
+                                            {% trans 'Review by' %} {{ review.reviewer.full_name }}
+                                            {% include "elements/icons/link_modal.html" %}
+                                        </a>
+                                    </li>
+                                    {% endfor %}<br/>
+                                </ul>
+                            {% endif %}
+                        {% endif %}
 
                     {% if not request.journal.disable_metrics_display %}
                     <h2>{% trans "Metrics" %}</h2>
@@ -265,14 +271,25 @@
                     {% endif %}
                     <h2>{% trans "Citation" %}</h2>
                     <div class="btn-group-vertical">
-                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#HarvardModal">{% trans 'Harvard-style Citation' %}</button>
-                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#VancouverModal">{% trans 'Vancouver-style Citation' %}</button>
-                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#APAModal">{% trans 'APA-style Citation' %}</button>
+                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#HarvardModal">
+                            {% trans 'Harvard-style Citation' %}
+                            {% include "elements/icons/link_modal.html" %}
+                        </button>
+                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#VancouverModal">
+                            {% trans 'Vancouver-style Citation' %}
+                            {% include "elements/icons/link_modal.html" %}
+                        </button>
+                        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#APAModal">
+                            {% trans 'APA-style Citation' %}
+                            {% include "elements/icons/link_modal.html" %}
+                        </button>
                         <a href="{% url 'serve_article_ris' 'id' article.pk %}" type="button" class="btn btn-primary">
-                            {% trans 'Download' %} RIS
+                            RIS
+                            {% include "elements/icons/link_download.html" %}
                         </a>
                         <a href="{% url 'serve_article_bib' 'id' article.pk %}" type="button" class="btn btn-primary">
-                            {% trans 'Download' %} BibTeX
+                            BibTeX
+                            {% include "elements/icons/link_download.html" %}
                         </a>
                         <br/>
                     </div>
@@ -282,7 +299,7 @@
                         a {{ article.preprint.repository.object_name }}
                         in {{ article.preprint.repository.name }}.</p>
                       <p>
-                        <a href="{{ article.preprint.url }}">{{ article.preprint.title }}</a>
+                      <a href="{{ article.preprint.url }}">{{ article.preprint.title }}</a>
                       </p>
                     {% endif %}
                     <h2>{% trans 'File Checksums' %}</h2> (MD5)
@@ -298,15 +315,39 @@
                         <p> {% trans 'File Checksums are not available for this article.' %}</p>
                     {% endif %}
 
+                    {% if journal_settings.general.use_credit and author.credits.exists %}
+                      <h2>{% trans 'CRediT Roles' %}</h2>
+                      <ul>
+                        {% for author, credit_records in article.authors_and_credits.items %}
+                          <li>
+                            {{ author.full_name }}:
+                            {% for record in credit_records %}
+                                <ul class="list-inline comma-sep">
+                                    <li>{{ record }}</li>
+                                </ul>
+                            {% endfor %}
+                          </li>
+                        {% endfor %}
+                        </ul>
+                        <p>
+                            <a href="https://www.niso.org/publications/z39104-2022-credit" target="_blank">
+                                More information about CRediT.
+                                {% include "elements/icons/link_external.html" %}
+                            </a>
+                        </p>
+                    {% endif %}
                 {% endif %}
             </div>
              {% hook 'article_sidebar' %}
+            </section>
              {% if article_content %}
-                <div class="sticky-top" id="toc-section">
-                    <h2>{% trans "Table of Contents" %}</h2>
-                    <ul id="toc" class="table-of-contents"></ul>
+                <div class="sticky-toc article-menu" id="toc-section">
+                    <section aria-labelledby="toc-title">
+                        <h2 id="toc-title">{% trans "Table of Contents" %}</h2>
+                        <ul id="toc" class="list-no-bullet table-of-contents"></ul>
+                    </section>
                 </div>
-             {% endif %}
+            {% endif %}
         </div>
     </div>
 
@@ -323,16 +364,19 @@
 
 {% block js %}
     <script type='text/javascript' src='https://d1bxh8uas1mnw7.cloudfront.net/assets/embed.js'></script>
-    <script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.2/MathJax.js?config=TeX-MML-AM_CHTML'></script>
+    {% include "common/elements/mathjax.html" %}
     <script src="{% static 'material/toc.js' %}"></script>
     {% hook 'article_js_block' %}
-     <script>
-    $('.table-expansion').each(function(){
-        var child = $(this).children(":first")
-        child.append('<br /><button type="button" class="btn btn-link" data-toggle="modal" data-target="#table-'+ $(this).attr('id') +'">{% trans 'View Larger Table' %}</button>')
-    });
+    <script src="{% static 'common/js/table-expansion.js' %}"></script>
+    <script src="{% static 'common/js/scroll-regions.js' %}"></script>
+    <script>
+        initTableExpansion({
+            modalSelector: '.modal',
+            linkTemplate: '<br /><button type="button" class="btn btn-link" data-toggle="modal" data-target="#table-{id}"  aria-describedby="{id}-label">{% trans "View Larger Table" %}</button>',
+        });
     </script>
     <script src="{% static "common/lightbox/js/lightbox.js" %}"></script>
     <script src="{% static "common/js/clipboard.js" %}"></script>
     <script src="{% static "clean/js/tooltip-init.js" %}"></script>
+    <script src="{% static "common/js/reversable-links.js" %}"></script>
 {% endblock js %}

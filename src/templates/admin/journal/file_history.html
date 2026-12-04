@@ -1,6 +1,5 @@
 {% extends "admin/core/base.html" %}
-{% load static %}
-{% load i18n %}
+{% load static i18n %}
 
 {% load securitytags %}
 {% load files %}
@@ -36,30 +35,34 @@
                 </tr>
             </table>
         </div>
+            {% can_edit_file file article as can_edit_file_flag %}
+            {% if can_edit_file_flag %}
+                <div class="callout alert">
+                    <p>{% trans "Deleting this file removes it and all of its version history, including any galley that uses it. This cannot be undone." %}</p>
+                    <a class="button alert" href="{% url 'file_delete' article.pk file.pk %}?return={{ request.GET.return|urlencode }}"><i class="fa fa-trash" aria-hidden="true">&nbsp;</i>{% trans "Delete file and all its history" %}</a>
+                </div>
+            {% endif %}
             <table class="scroll">
                 <tr>
-                    <th>ID</th>
-                    <th>Label</th>
-                    <th>Filename</th>
-                    <th>Download</th>
-                    <th>Replace</th>
-                    <th>Delete</th>
-                    <th>Re-instate</th>
-                    {% if request.user.is_admin %}<th><span class="fa fa-cogs"> </span>Admin</th>{% endif %}
+                    <th scope="col">ID</th>
+                    <th scope="col">Label</th>
+                    <th scope="col">Filename</th>
+                    <th scope="col">Download</th>
+                    <th scope="col">Replace</th>
+                    <th scope="col">Re-instate</th>
+                    {% if request.user.is_admin %}<th scope="col"><span class="fa fa-cogs" aria-hidden="true"> </span>Admin</th>{% endif %}
                 </tr>
 
-                {% can_edit_file file article as can_edit_file_flag %}
                 {% can_view_file file as can_view_file_flag %}
                 {% for file_history in file.history.all %}
                     {% can_view_file_history file_history article as can_view_historic_file_flag %}
                     <tr>
                         <td>{{ file_history.pk }}</td>
-                        <td>{{ file_history.label }} ({{ file_history.history_seq }})</td>
+                        <th scope="row">{{ file_history.label }} ({{ file_history.history_seq }})</th>
                         <td>{{ file_history.original_filename }}</td>
                         <td>{% if can_view_historic_file_flag %}
                             <a href="{% url 'article_file_history_download' 'id' article.pk file_history.pk %}"><i
-                                    class="fa fa-download">&nbsp;</i></a>{% endif %}</td>
-                        <td></td>
+                                    class="fa fa-download" aria-hidden="true">&nbsp;</i><span class="show-for-sr">{% trans "Download this version" %}</span></a>{% endif %}</td>
                         <td></td>
                         <td>{% if can_edit_file_flag %}
                         <form method="POST" action="{% url 'file_reinstate' article.pk file.pk file_history.pk %}?return={% url 'file_history' article.pk file.pk %}%3Freturn%3D{{ request.GET.return|urlencode }}">
@@ -70,24 +73,20 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="7">No older versions of this file</td>
+                        <td colspan="6">No older versions of this file</td>
                     </tr>
                 {% endfor %}
 
                 <tr>
                     <td>{{ file.pk }}</td>
-                    <td>{{ file.label }}</td>
+                    <th scope="row">{{ file.label }}</th>
                     <td>{{ file }}</td>
                     <td>{% if can_view_file_flag %}
-                        <a href="{% url 'article_file_download' 'id' article.pk file.pk %}"><i class="fa fa-download">
-                            &nbsp;</i></a>{% endif %}</td>
+                        <a href="{% url 'article_file_download' 'id' article.pk file.pk %}"><i class="fa fa-download" aria-hidden="true">&nbsp;</i><span class="show-for-sr">{% trans "Download current file" %}</span></a>{% endif %}</td>
                     <td>{% if can_edit_file_flag %}<a href="{% url 'article_file_replace' 'id' article.pk file.pk %}?return={{ request.path|urlencode }}%3Freturn%3D{{ request.GET.return|urlencode }}"><i
-                            class="fa fa-cloud-upload">&nbsp;</i></a>{% endif %}</td>
-                    <td>{% if can_edit_file_flag %}
-                        <a href="{% url 'file_delete' article.pk file.pk %}?return={{ request.GET.return|urlencode }}"><i class="fa fa-trash">
-                            &nbsp;</i></a>{% endif %}</td>
+                            class="fa fa-cloud-upload" aria-hidden="true">&nbsp;</i><span class="show-for-sr">{% trans "Replace file" %}</span></a>{% endif %}</td>
                     <td>Current</td>
-                    {% if request.user.is_admin %}<td><a href="{% url 'admin:core_file_change' file.pk %}"><span class="fa fa-cogs"> </span></a></td>{% endif %}
+                    {% if request.user.is_admin %}<td><a href="{% url 'admin:core_file_change' file.pk %}"><span class="fa fa-cogs" aria-hidden="true"> </span><span class="show-for-sr">{% trans "Edit in admin" %}</span></a></td>{% endif %}
                 </tr>
             </table>
         </div>
@@ -99,7 +98,7 @@
     <div class="large-12 columns">
         <form method="POST">
             {% csrf_token %}
-            <button class="button success float-right" type="submit" name="next_step"><i class="fa fa-check">&nbsp;</i>Return</button>
+            <button class="button success float-right" type="submit" name="next_step"><i class="fa fa-check" aria-hidden="true">&nbsp;</i>Return</button>
         </form>
     </div>
     </div>

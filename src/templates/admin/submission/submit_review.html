@@ -1,9 +1,6 @@
 {% extends "admin/core/base.html" %}
 {% load static i18n hooks text foundation %}
 
-{% block css %}
-    <link href="{% static "admin/css/timeline.css" %}" rel="stylesheet"/>{% endblock %}
-
 {% block title-section %}{% trans "Review your submission" %}{% endblock %}
 
 {% block breadcrumbs %}
@@ -59,7 +56,7 @@
                                 <th colspan="3">{% trans "Abstract" %}</th>
                             </tr>
                             <tr>
-                                <td colspan="3">{{ article.abstract|safe }}</td>
+                                <td colspan="3">{{ article.safe_abstract_html }}</td>
                             </tr>
                         {% endif %}
 
@@ -80,6 +77,15 @@
                                 <td>{{ article.license.name }}</td>{% endif %}
                         </tr>
 
+                        {% if request.journal.submissionconfiguration.topic and article.topic %}
+                            <tr>
+                                <th colspan="3">{% trans "Topic" %}</th>
+                            </tr>
+                            <tr>
+                                <td colspan="3">{{ article.topic.title }}</td>
+                            </tr>
+                        {% endif %}
+
                         {% if request.journal.submissionconfiguration.competing_interests %}
                             <tr>
                                 <th colspan="3">Competing Interests</th>
@@ -93,7 +99,7 @@
 
                         {% for field_answer in article.fieldanswer_set.all %}
                         <tr>
-                            <th colspan="3">{{ field_answer.field.name }}</th>
+                            <th colspan="3">{{ field_answer.name }}</th>
                         </tr>
                         <tr>
                             <td colspan="3">{{ field_answer.answer|safe }}</td>

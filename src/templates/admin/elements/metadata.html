@@ -46,7 +46,7 @@
         <th colspan="4">Abstract</th>
     </tr>
     <tr>
-        <td colspan="4">{{ article.abstract|safe }}</td>
+        <td colspan="4">{{ article.safe_abstract_html }}</td>
     </tr>
     <tr>
         <th colspan="4">Keywords</th>
@@ -123,7 +123,7 @@
     </tr>
     {% for field_answer in article.fieldanswer_set.all %}
         <tr>
-            <th colspan="4">{{ field_answer.field.name }}</th>
+            <th colspan="4">{{ field_answer.name }}</th>
         </tr>
         <tr>
             <td colspan="4">{{ field_answer.answer|safe }}</td>
@@ -315,7 +315,7 @@
 
                     <td>DOI</td>
                     <td><span class="fa fa-exclamation-triangle"> Article has no DOI</span></td>
-                    <td>{% if user_is_editor %}<a href="{% url 'add_new_identifier' article.pk %}" class="button">Add DOI</a>{% else %}---{% endif %}</td>
+                    <td>{% if user_is_editor %}<a href="{% url 'add_new_identifier' 'article' article.pk %}" class="button">Add DOI</a>{% else %}---{% endif %}</td>
                 {% endif %}
                 {% endwith %}
             </tr>

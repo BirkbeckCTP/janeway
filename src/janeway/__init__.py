@@ -1,3 +1,3 @@
 from packaging import version
 
-__version__ = version.parse("1.8.4")
+__version__ = version.parse("1.9.0")

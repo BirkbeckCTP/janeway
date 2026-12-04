@@ -1,0 +1,41 @@
+{% load static %}
+{% load settings %}
+
+<div class="col-md-4 row-eq-height">
+  <div class="card">
+    {% if not journal_settings.article.disable_article_large_image %}
+      <div class="clean-banner">
+        {% if article.large_image_file %}
+          {% get_alt_text obj=article.large_image_file default=article.title|banner_alt as image_alt %}
+        {% elif article.issue.large_image %}
+          {% get_alt_text file_path=article.issue.large_image default=article.title|banner_alt as image_alt %}
+        {% else %}
+          {% get_alt_text file_path=journal.default_large_image default=article.title|banner_alt as image_alt %}
+        {% endif %}
+        <img
+          src="{{ article.best_large_image_url }}"
+          alt="{{ image_alt }}"
+          class="clean-banner-image"
+        />
+      </div>
+    {% endif %}
+    <div class="card-body">
+      <h3 id="{{ article.pk }}-title" class="sr-only">{{ article.title }}</h3>
+      <p class="card-text">{{ article.author_list }}</p>
+      <p class="card-text">
+        <strong>
+          {% if article.is_remote %}
+            <a href="{{ article.remote_url }}" target="_blank">
+              {{ article.safe_title_html|truncatechars_html:200 }}
+              {% include "elements/icons/link_external.html" %}
+            </a>
+          {% else %}
+            <a href="{{ article.url }}">
+              {{ article.safe_title_html|truncatechars_html:200 }}
+            </a>
+          {% endif %}
+        </strong>
+      </p>
+    </div>
+  </div>
+</div>

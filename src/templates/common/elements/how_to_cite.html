@@ -1,7 +1,7 @@
-<p>
+<span>
     {{ author_str }}
-    {{ year_str }} “{{ title }}”,
+    {{ year_str }} “{{ safe_title_html }}”,
     {{ journal_str|safe }} {{ issue_str }}{% if pages_str %},{% else %}.{% endif %}
     {{ pages_str|safe }}
-    {{ doi_str|safe }}
-</p>
+    {% include "elements/doi_display.html" with doi=doi_id title=stripped_title %}
+</span>

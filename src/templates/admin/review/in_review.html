@@ -1,10 +1,9 @@
 {% extends "admin/core/base.html" %}
-{% load static itertools roles securitytags %}
-{% load hooks %}
+{% load static itertools roles securitytags hooks %}
 
 {% block title %}Review {{ article.title }}{% endblock %}
 {% block title-section %}Peer Review{% endblock %}
-{% block title-sub %}#{{ article.pk }} / {{ article.correspondence_author.last_name|se_can_see_pii:article }} / {{ article.safe_title }}{% endblock %}
+{% block title-sub %}{% include "admin/elements/article_title_sub_pii.html" %}{% endblock %}
 
 {% block breadcrumbs %}
     {{ block.super }}
@@ -34,12 +33,7 @@
                         </form>
                     </div>
                 {% endif %}
-                {% if journal_settings.crosscheck.enable and not article.ithenticate_id %}
-                    <div class="bs-callout bs-callout-danger">
-                        <p class="no-bottom-margin"><small>
-                            {% trans 'This paper has not had an automatic plagiarism check. If you wish to do so you can run a' %} <a href="{% url 'review_unassigned_article' article.pk %}#files-block">{% trans 'Similarity Check via iThenticate' %}</a> .</small></p>
-                    </div>
-                {% endif %}
+                {% hook 'in_review_notice' %}
 
                 <ul class="tabs" data-tabs id="round-tabs">
                     {% for round in review_rounds %}
@@ -273,39 +267,57 @@
                 </div>
                 <div class="content">{% user_has_role request 'editor' as editor %}
                     <ul class="menu vertical actions">
-
-
-                        <li><a data-open="summarymodal"><i class="fa fa-server action-icon">&nbsp;</i>View Metadata</a>
-                        </li>
-                        <li><a href="{% url 'document_management' article.pk %}?return={{ request.path }}"><i class="fa fa-file-archive-o">&nbsp;</i>Document Management</a></li>
-                    {% if article.is_accepted %}
-                      {% if article.in_review_stages %}
-                        <li>
-                            <a href="{% url 'move_to_next_workflow_element' article.pk %}">
-                                <i class="fa fa-arrow-circle-right action-icon">&nbsp;</i>
-                                {% trans 'Move to Next Stage' %}
-                            </a>
-                        </li>
-                      {% endif %}
-                    {% else %}
-                        <li>
-                            <a href="{% url 'decision_helper' article.pk %}">
-                                <span class="fa fa-gavel"></span> Make a Decision
-                            </a>
+                        <li><a data-open="summarymodal"><i
+                                class="fa fa-server action-icon">&nbsp;</i>View
+                            Metadata</a>
                         </li>
                         <li>
-                            <a href="#" data-open="newround" class="expanded">
-                                <i class="fa fa-plus-circle action-icon">&nbsp;</i>New Review Round
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{% url 'upload_reviewers_from_csv' article.id %}" class="expanded"><span class="fa fa-file-text"></span> Create Review Assignments from CSV</a>
-                        </li>
-                    {% endif %}
-                        {% hook 'in_review_editor_actions' %}
+                            <a href="{% url 'document_management' article.pk %}?return={{ request.path }}"><i
+                                    class="fa fa-file-archive-o">&nbsp;</i>Document
+                                Management</a></li>
+                        {% with stats=article.discussion_stats %}
+                            <li>
+                                <a href="{% url 'discussion_threads' 'article' article.pk %}">
+                                    <i class="fa fa-pencil action-icon">&nbsp;</i>{{ stats.threads }} Discussion{{ stats.threads|pluralize }}
+                                    {% if stats.threads %}
+                                        ({{ stats.posts }} post{{ stats.posts|pluralize }})
+                                    {% endif %}
+                                </a>
+                            </li>
+                        {% endwith %}
+                        {% if article.stage == 'Accepted' %}
+                            <li>
+                                <a href="{% url 'move_to_next_workflow_element' article.pk %}">
+                                    <i class="fa fa-arrow-circle-right action-icon">&nbsp;</i>
+                                    {% trans 'Move to Next Stage' %}
+                                </a>
+                            </li>
+                        {% else %}
+                            <li>
+                                <a href="{% url 'decision_helper' article.pk %}">
+                                    <span class="fa fa-gavel"></span> Make a
+                                    Decision
+                                </a>
+                            </li>
+                            <li>
+                                <a href="#" data-open="newround"
+                                   class="expanded">
+                                    <i class="fa fa-plus-circle action-icon">&nbsp;</i>New
+                                    Review Round
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{% url 'upload_reviewers_from_csv' article.id %}"
+                                   class="expanded"><span
+                                        class="fa fa-file-text"></span> Create
+                                    Review Assignments from CSV</a>
+                            </li>
+                        {% endif %}
+                        {% hook 'review_actions' %}
                     </ul>
                 </div>
             </div>
+            {% include "admin/elements/contacts_box.html" %}
         </div><!--/col-lg-12 -->
     </div>
     {% include "admin/elements/summary_modal.html" %}
@@ -317,7 +329,7 @@
 {% block js %}
     <script src="{% static "admin/js/modal.js" %}"></script>
     {% include "elements/notes/note_script.html" %}
-    {% if article.is_accepted and article.in_review_stages %}
+    {% if article.stage == 'Accepted' %}
         {% include "admin/elements/open_modal.html" with target='move_to_next_modal' %}
     {% endif %}
 {% endblock js %}

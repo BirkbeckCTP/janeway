@@ -1438,32 +1438,15 @@ class TestSecurity(TestCase):
             "reviewer_user_for_assignment_required decorator incorrectly handles request.user=None",
         )
 
-    def test_reviewer_user_for_assignment_required_allows_staff(self):
+    def test_reviewer_user_for_assignment_required_blocks_staff(self):
         """
-        Tests that reviewer_user_for_assignment_required allows staff to view the article.
-        :return: None or raises an assertion
-        """
-        func = Mock()
-        decorated_func = decorators.reviewer_user_for_assignment_required(func)
+        Tests that reviewer_user_for_assignment_required holds staff to the
+        same check as anyone else.
 
-        request = self.prepare_request_with_user(self.admin_user, self.journal_one)
-        kwargs = {"assignment_id": self.review_assignment.id}
-
-        decorated_func(request, **kwargs)
-
-        # test that the callback was called
-        self.assertTrue(
-            func.called,
-            "reviewer_user_for_assignment_required decorator wrongly prohibits staff from "
-            "accessing an article in production",
-        )
-
-    def test_reviewer_user_for_assignment_required_allows_staff_regardless_of_stage(
-        self,
-    ):
-        """
-        Tests that reviewer_user_for_assignment_required allows staff to article in review, regardless of stage.
-        :return: None or raises an assertion
+        The views behind this decorator fetch the assignment again filtered by
+        reviewer=request.user, so admitting staff here only moved the failure
+        into the view, where it was reported as the review not belonging to
+        them. Staff read reviews through the editor pages instead.
         """
         func = Mock()
         decorated_func = decorators.reviewer_user_for_assignment_required(func)
@@ -1471,14 +1454,27 @@ class TestSecurity(TestCase):
         request = self.prepare_request_with_user(self.admin_user, self.journal_one)
         kwargs = {"assignment_id": self.review_assignment.id}
 
-        decorated_func(request, **kwargs)
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request, **kwargs)
 
-        # test that the callback was called
-        self.assertTrue(
+        self.assertFalse(
             func.called,
-            "reviewer_user_for_assignment_required decorator wrongly prohibits staff from "
-            "accessing an article that has been published's production stage",
+            "reviewer_user_for_assignment_required decorator wrongly allows staff "
+            "to open a review assigned to somebody else",
         )
+
+    def test_reviewer_user_for_assignment_required_tells_staff_it_is_not_theirs(self):
+        """The message must describe the real reason, not the stage."""
+        func = Mock()
+        decorated_func = decorators.reviewer_user_for_assignment_required(func)
+
+        request = self.prepare_request_with_user(self.admin_user, self.journal_one)
+        kwargs = {"assignment_id": self.review_assignment.id}
+
+        with self.assertRaises(PermissionDenied) as denial:
+            decorated_func(request, **kwargs)
+
+        self.assertIn("not assigned to", str(denial.exception))
 
     def test_reviewer_user_for_assignment_required_blocks_editor(self):
         """
@@ -3480,10 +3476,33 @@ class TestSecurity(TestCase):
         with self.assertRaises(PermissionDenied):
             decorated_func(request, **kwargs)
 
-    def test_copyeditor_for_copyedit_with_staff(self):
+    def test_copyeditor_for_copyedit_blocks_unassigned_staff(self):
+        """Staff are held to the same assignment check as anyone else."""
         func = Mock()
         decorated_func = decorators.copyeditor_for_copyedit_required(func)
         kwargs = {"copyedit_id": self.copyedit_assignment.pk}
+
+        request = self.prepare_request_with_user(self.admin_user, self.journal_one)
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request, **kwargs)
+
+        self.assertFalse(
+            func.called,
+            "copyeditor_for_copyedit_required wrongly allows staff to open a "
+            "copyedit assigned to somebody else",
+        )
+
+    def test_copyeditor_for_copyedit_allows_assigned_staff_without_role(self):
+        """The assigned copyeditor gets in on is_staff alone.
+
+        Regression test for the and/or precedence in the access condition:
+        is_staff must be an alternative to the copyeditor role, not to the
+        assignment check.
+        """
+        func = Mock()
+        decorated_func = decorators.copyeditor_for_copyedit_required(func)
+        kwargs = {"copyedit_id": self.staff_copyedit_assignment.pk}
 
         request = self.prepare_request_with_user(self.admin_user, self.journal_one)
 
@@ -3491,7 +3510,8 @@ class TestSecurity(TestCase):
 
         self.assertTrue(
             func.called,
-            "copyeditor_for_copyedit_required wrongly prohibits admin from accessing content",
+            "copyeditor_for_copyedit_required wrongly prohibits the assigned "
+            "copyeditor when they hold is_staff instead of the copyeditor role",
         )
 
     def test_typesetter_user_required_with_typesetter(self):
@@ -3943,6 +3963,117 @@ class TestSecurity(TestCase):
 
         with self.assertRaises(PermissionDenied):
             decorated_func(request, **bad_kwargs)
+
+    def test_typesetting_user_or_production_user_or_editor_required_section_editor_article_id(
+        self,
+    ):
+        func = Mock()
+        decorated_func = (
+            decorators.typesetting_user_or_production_user_or_editor_required(
+                func,
+            )
+        )
+        kwargs = {
+            "article_id": self.article_in_production.pk,
+        }
+
+        success_request = self.prepare_request_with_user(
+            self.section_editor,
+            self.journal_one,
+            self.press,
+        )
+
+        decorated_func(success_request, **kwargs)
+        self.assertTrue(
+            func.called,
+            "typesetting_user_or_production_user_or_editor_required wrongly "
+            "blocks a SE assigned to the article.",
+        )
+
+        fail_request = self.prepare_request_with_user(
+            self.second_section_editor,
+            self.journal_one,
+            self.press,
+        )
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(fail_request, **kwargs)
+
+    def test_typesetting_user_or_production_user_or_editor_required_section_editor_no_ids(
+        self,
+    ):
+        func = Mock()
+        decorated_func = (
+            decorators.typesetting_user_or_production_user_or_editor_required(
+                func,
+            )
+        )
+
+        request = self.prepare_request_with_user(
+            self.section_editor,
+            self.journal_one,
+            self.press,
+        )
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request)
+
+    def test_typesetting_user_or_production_user_or_editor_required_section_editor_bad_article_id(
+        self,
+    ):
+        func = Mock()
+        decorated_func = (
+            decorators.typesetting_user_or_production_user_or_editor_required(
+                func,
+            )
+        )
+        kwargs = {
+            "article_id": self.article_unassigned.pk,
+        }
+
+        request = self.prepare_request_with_user(
+            self.section_editor,
+            self.journal_one,
+            self.press,
+        )
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request, **kwargs)
+
+    def test_typesetting_user_or_production_user_or_editor_required_section_editor_galley_id(
+        self,
+    ):
+        func = Mock()
+        decorated_func = (
+            decorators.typesetting_user_or_production_user_or_editor_required(
+                func,
+            )
+        )
+        kwargs = {
+            "galley_id": self.article_in_production_galley.pk,
+        }
+
+        success_request = self.prepare_request_with_user(
+            self.section_editor,
+            self.journal_one,
+            self.press,
+        )
+
+        decorated_func(success_request, **kwargs)
+        self.assertTrue(
+            func.called,
+            "typesetting_user_or_production_user_or_editor_required wrongly "
+            "blocks a SE accessing a galley for their assigned article.",
+        )
+
+        fail_request = self.prepare_request_with_user(
+            self.second_section_editor,
+            self.journal_one,
+            self.press,
+        )
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(fail_request, **kwargs)
 
     def test_loading_keyword_page_fail(self):
         func = Mock()
@@ -4722,7 +4853,7 @@ class TestSecurity(TestCase):
         self.client.force_login(self.repo_manager)
         response = self.client.get(
             reverse(
-                "repository_comments",
+                "repository_manager_comment_list_filtered",
                 kwargs={
                     "preprint_id": self.preprint.pk,
                 },
@@ -4745,7 +4876,7 @@ class TestSecurity(TestCase):
 
         response = self.client.get(
             reverse(
-                "repository_comments",
+                "repository_manager_comment_list_filtered",
                 kwargs={
                     "preprint_id": self.preprint.pk,
                 },
@@ -4769,7 +4900,7 @@ class TestSecurity(TestCase):
 
         response = self.client.get(
             reverse(
-                "repository_comments",
+                "repository_manager_comment_list_filtered",
                 kwargs={
                     "preprint_id": self.preprint.pk,
                 },
@@ -4777,6 +4908,96 @@ class TestSecurity(TestCase):
             SERVER_NAME=self.repository.domain,
         )
         self.assertEqual(response.status_code, 200)
+
+    def test_identifier_access_repository_manager_allowed_for_preprint(self):
+        """
+        Test that a non-staff repository manager can access preprint
+        identifier views.
+        """
+        self.client.force_login(self.repo_manager)
+        response = self.client.get(
+            reverse(
+                "identifiers",
+                kwargs={
+                    "content_type": "preprint",
+                    "object_id": self.preprint.pk,
+                },
+            ),
+            SERVER_NAME=self.repository.domain,
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_identifier_access_non_manager_denied_for_preprint(self):
+        """
+        Test that a user who is not a repository manager is denied access
+        to preprint identifier views, even as the preprint's author.
+        """
+        self.client.force_login(self.author)
+        response = self.client.get(
+            reverse(
+                "identifiers",
+                kwargs={
+                    "content_type": "preprint",
+                    "object_id": self.preprint.pk,
+                },
+            ),
+            SERVER_NAME=self.repository.domain,
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_identifier_access_editor_allowed_for_article(self):
+        """
+        Test that the article path still allows journal editors.
+        """
+        self.client.force_login(self.editor)
+        response = self.client.get(
+            reverse(
+                "identifiers",
+                kwargs={
+                    "content_type": "article",
+                    "object_id": self.article_in_review.pk,
+                },
+            ),
+            SERVER_NAME=self.article_in_review.journal.domain,
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_identifier_access_author_denied_for_article(self):
+        """
+        Test that the article path still denies non-editorial users.
+        """
+        self.client.force_login(self.author)
+        response = self.client.get(
+            reverse(
+                "identifiers",
+                kwargs={
+                    "content_type": "article",
+                    "object_id": self.article_in_review.pk,
+                },
+            ),
+            SERVER_NAME=self.article_in_review.journal.domain,
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_user_can_view_contact_message_permission_granted(self):
+        func = Mock()
+        decorated_func = decorators.user_can_view_contact_message(func)
+        kwargs = {"log_entry_id": self.contact_message_one.pk}
+
+        request = self.prepare_request_with_user(self.editor)
+
+        decorated_func(request, **kwargs)
+        self.assertTrue(func.called)
+
+    def test_user_can_view_contact_message_permission_denied(self):
+        func = Mock()
+        decorated_func = decorators.user_can_view_contact_message(func)
+        kwargs = {"log_entry_id": self.contact_message_one.pk}
+
+        request = self.prepare_request_with_user(self.regular_user)
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request, **kwargs)
 
     # General helper functions
 
@@ -5290,6 +5511,11 @@ class TestSecurity(TestCase):
         )
         self.production_section_editor_assignment.save()
 
+        self.article_in_production_galley = helpers.create_galley(
+            article=self.article_in_production,
+            label="HTML",
+        )
+
         self.article_editor_copyediting = submission_models.Article(
             owner=self.regular_user,
             title="A Test Article",
@@ -5377,6 +5603,18 @@ class TestSecurity(TestCase):
         )
         self.copyedit_assignment.save()
 
+        self.staff_copyedit_assignment = copyediting_models.CopyeditAssignment(
+            article=self.article_editor_copyediting,
+            editor=self.editor,
+            copyeditor=self.admin_user,
+            due=timezone.now(),
+            assigned=timezone.now(),
+            notified=True,
+            decision="accepted",
+            date_decided=timezone.now(),
+        )
+        self.staff_copyedit_assignment.save()
+
         self.typeset_task = production_models.TypesetTask(
             assignment=self.assigned,
             typesetter=self.typesetter,
@@ -5437,6 +5675,15 @@ class TestSecurity(TestCase):
             subject=self.repository_subject,
         )
 
+        self.contact_one = helpers.create_contact_person(
+            self.editor,
+            self.journal_one,
+        )
+        self.contact_message_one = helpers.send_contact_message(
+            self.journal_one,
+            self.contact_one,
+        )
+
         call_command("load_default_settings")
         call_command("load_permissions")
 
@@ -5470,3 +5717,312 @@ class TestSecurity(TestCase):
         request.repository = repository
 
         return request
+
+
+class AccessDeniedMessageTests(TestCase):
+    """Covers the explanations shown on a 403.
+
+    A reader who follows a task link while signed in with the wrong account
+    used to be told only "Permission denied", with nothing to act on.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        helpers.create_roles(["editor", "author", "reviewer", "proofreader"])
+
+        cls.reviewer = helpers.create_user(
+            "assigned_reviewer@example.org",
+            roles=["reviewer"],
+            journal=cls.journal_one,
+        )
+        cls.reviewer.is_active = True
+        cls.reviewer.save()
+
+        cls.other_reviewer = helpers.create_user(
+            "other_reviewer@example.org",
+            roles=["reviewer"],
+            journal=cls.journal_one,
+        )
+        cls.other_reviewer.is_active = True
+        cls.other_reviewer.save()
+
+        cls.roleless_user = helpers.create_user("no_roles@example.org")
+        cls.roleless_user.is_active = True
+        cls.roleless_user.save()
+
+        cls.review_assignment = helpers.create_review_assignment(
+            journal=cls.journal_one,
+            reviewer=cls.reviewer,
+        )
+        cls.article = cls.review_assignment.article
+
+        cls.task_owner = helpers.create_user(
+            "task_owner@example.org",
+            roles=["author", "reviewer", "proofreader"],
+            journal=cls.journal_one,
+        )
+        cls.task_owner.is_active = True
+        cls.task_owner.save()
+
+        cls.owned_article = helpers.create_submission(
+            owner=cls.task_owner,
+            journal_id=cls.journal_one.pk,
+        )
+        cls.copyedit = helpers.create_copyedit_assignment(
+            article=cls.owned_article,
+            copyeditor=cls.task_owner,
+        )
+        cls.proofing_task = helpers.create_proofing_task(
+            article=cls.owned_article,
+            proofreader=cls.task_owner,
+        )
+        cls.typeset_task = helpers.create_typesetter_proofing_task(
+            proofing_task=cls.proofing_task,
+            typesetter=cls.task_owner,
+        )
+
+        # The same objects again on the other journal, to check what a valid
+        # id on a journal the reader is not looking at is answered with.
+        cls.other_journal_article = helpers.create_submission(
+            owner=cls.task_owner,
+            journal_id=cls.journal_two.pk,
+        )
+        cls.other_journal_review = helpers.create_review_assignment(
+            journal=cls.journal_two,
+            article=cls.other_journal_article,
+            reviewer=cls.other_reviewer,
+        )
+        cls.other_journal_copyedit = helpers.create_copyedit_assignment(
+            article=cls.other_journal_article,
+            copyeditor=cls.task_owner,
+        )
+
+    MISSING_ID = 99999
+
+    def get_page(self, user, url_name, kwargs):
+        self.client.force_login(user)
+        return self.client.get(
+            reverse(url_name, kwargs=kwargs),
+            SERVER_NAME=self.journal_one.domain,
+        )
+
+    def assert_indistinguishable(self, user, url_name, key, real_id, other_id):
+        """A wrong owner, another journal and a missing id must look alike.
+
+        Any difference between them, including 404 against 403, lets a reader
+        step through the ids to learn which ones exist.
+        """
+        responses = [
+            self.get_page(user, url_name, {key: real_id}),
+            self.get_page(user, url_name, {key: other_id}),
+            self.get_page(user, url_name, {key: self.MISSING_ID}),
+        ]
+
+        statuses = {response.status_code for response in responses}
+        self.assertEqual(
+            statuses,
+            {403},
+            "{} told the reader which ids exist: {}".format(url_name, statuses),
+        )
+
+        bodies = {self.denial_message(response) for response in responses}
+        self.assertEqual(
+            len(bodies),
+            1,
+            "{} worded its denials differently: {}".format(url_name, bodies),
+        )
+
+    def denial_message(self, response):
+        content = response.content.decode()
+        for line in content.split("<p>"):
+            if "is not" in line:
+                return line.split("</p>")[0].strip()
+        return ""
+
+    def test_copyedit_for_another_account_explains_the_mismatch(self):
+        response = self.get_page(
+            self.other_reviewer,
+            "do_copyedit",
+            {"copyedit_id": self.copyedit.pk},
+        )
+        self.assertContains(
+            response,
+            "not assigned to {}".format(self.other_reviewer.email),
+            status_code=403,
+        )
+
+    def test_missing_copyedit_returns_404(self):
+        response = self.get_page(
+            self.other_reviewer,
+            "do_copyedit",
+            {"copyedit_id": self.MISSING_ID},
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_copyedit_on_another_journal_returns_404(self):
+        response = self.get_page(
+            self.task_owner,
+            "do_copyedit",
+            {"copyedit_id": self.other_journal_copyedit.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_review_does_not_reveal_which_ids_exist(self):
+        self.assert_indistinguishable(
+            self.other_reviewer,
+            "do_review",
+            "assignment_id",
+            self.review_assignment.pk,
+            self.other_journal_review.pk,
+        )
+
+    def test_copyedit_denial_does_not_name_the_copyeditor(self):
+        response = self.get_page(
+            self.other_reviewer,
+            "do_copyedit",
+            {"copyedit_id": self.copyedit.pk},
+        )
+        self.assertNotContains(response, self.task_owner.email, status_code=403)
+
+    def test_proofing_denial_does_not_name_the_proofreader(self):
+        response = self.get_page(
+            self.other_reviewer,
+            "do_proofing",
+            {"proofing_task_id": self.proofing_task.pk},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertNotContains(response, self.task_owner.email, status_code=403)
+
+    def test_proofing_hides_completion_from_everyone_but_the_owner(self):
+        """Whether a task is finished is the owner's business alone."""
+        self.proofing_task.completed = timezone.now()
+        self.proofing_task.save()
+
+        response = self.get_page(
+            self.other_reviewer,
+            "do_proofing",
+            {"proofing_task_id": self.proofing_task.pk},
+        )
+        self.assertNotContains(response, "already completed", status_code=403)
+
+        response = self.get_page(
+            self.task_owner,
+            "do_proofing",
+            {"proofing_task_id": self.proofing_task.pk},
+        )
+        self.assertContains(response, "already completed", status_code=403)
+
+        self.proofing_task.completed = None
+        self.proofing_task.save()
+
+    def test_article_for_another_account_explains_the_mismatch(self):
+        response = self.get_page(
+            self.other_reviewer,
+            "review_author_view",
+            {"article_id": self.owned_article.pk},
+        )
+        self.assertContains(
+            response,
+            "not associated with the account {}".format(self.other_reviewer.email),
+            status_code=403,
+        )
+
+    def test_missing_article_returns_404(self):
+        response = self.get_page(
+            self.other_reviewer,
+            "review_author_view",
+            {"article_id": self.MISSING_ID},
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_article_on_another_journal_returns_404(self):
+        response = self.get_page(
+            self.task_owner,
+            "review_author_view",
+            {"article_id": self.other_journal_article.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def get_review_page(self, user):
+        self.client.force_login(user)
+        return self.client.get(
+            reverse(
+                "do_review",
+                kwargs={"assignment_id": self.review_assignment.pk},
+            ),
+            SERVER_NAME=self.journal_one.domain,
+        )
+
+    def test_message_names_the_account_and_its_roles(self):
+        message = decorators.security_logic.access_denied_message(
+            self.reviewer,
+            list(self.reviewer.accountrole_set.filter(journal=self.journal_one)),
+            journal=self.journal_one,
+        )
+        self.assertIn(self.reviewer.email, message)
+        self.assertIn("reviewer", message)
+
+    def test_message_says_when_the_account_has_no_roles(self):
+        message = decorators.security_logic.access_denied_message(
+            self.roleless_user,
+            [],
+            journal=self.journal_one,
+        )
+        self.assertIn("no roles on this journal", message)
+
+    def test_message_omits_journal_roles_when_there_is_no_journal(self):
+        """Press and repository denials must not describe journal roles."""
+        message = decorators.security_logic.access_denied_message(
+            self.roleless_user,
+            [],
+            required_roles=["editor"],
+            journal=None,
+        )
+        self.assertNotIn("journal", message)
+        self.assertIn(self.roleless_user.email, message)
+
+    def test_message_names_the_role_the_page_requires(self):
+        message = decorators.security_logic.access_denied_message(
+            self.roleless_user,
+            [],
+            required_roles=["editor"],
+        )
+        self.assertIn("editor", message)
+
+    def test_message_asks_anonymous_users_to_sign_in(self):
+        message = decorators.security_logic.access_denied_message(
+            AnonymousUser(),
+            [],
+        )
+        self.assertIn("sign in", message)
+
+    @override_settings(URL_CONFIG="domain")
+    def test_review_for_another_account_explains_the_mismatch(self):
+        response = self.get_review_page(self.other_reviewer)
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(
+            response,
+            "not assigned to {}".format(self.other_reviewer.email),
+            status_code=403,
+        )
+
+    @override_settings(URL_CONFIG="domain")
+    def test_review_for_another_account_does_not_name_the_assignee(self):
+        """The 403 must not disclose who is working on the article."""
+        response = self.get_review_page(self.other_reviewer)
+        self.assertNotContains(
+            response,
+            self.reviewer.email,
+            status_code=403,
+        )
+
+    @override_settings(URL_CONFIG="domain")
+    def test_article_past_review_says_the_review_is_closed(self):
+        self.article.stage = submission_models.STAGE_EDITOR_COPYEDITING
+        self.article.save()
+        response = self.get_review_page(self.reviewer)
+        self.assertContains(response, "moved past the review stage", status_code=403)
+        self.article.stage = submission_models.STAGE_UNDER_REVIEW
+        self.article.save()

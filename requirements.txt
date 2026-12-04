@@ -5,16 +5,16 @@ bs4==0.0.1
 colorlog==3.1.4
 chardet==3.0.4
 crossrefapi==1.5.0
-Django==4.2.22
+Django==4.2.29
 django-bleach==3.1.0
 django-bootstrap4==23.2
-git+https://github.com/BirkbeckCTP/django-foundation-form.git@284fc5f08e58d8655c7301eddb49f920fda516d2#egg=foundationform
-django-countries[pyuca]==7.5.1
+git+https://github.com/openlibhums/django-foundation-form.git@674616f5388fe44c63088671ddea38ed9161a4fd#egg=foundationform
+django-countries[pyuca]==7.6.1
 -e git+https://github.com/openlibhums/django-materializecss-form.git@be094ec283299ee8fd0a1dfe33e73a609fb2f680#egg=django-materializecss-form
 django-debug-toolbar==5.1.0
 django-hCaptcha==0.2.0
 django-hijack==3.2.1
--e git+https://github.com/BirkbeckCTP/django-mailgun.git@4f01799e01219e83d658f02c876764bf2260337e#egg=django_mailgun
+-e git+https://github.com/openlibhums/django-mailgun.git@4f01799e01219e83d658f02c876764bf2260337e#egg=django_mailgun
 django-modeltranslation==0.18.11
 django-settings-export==1.2.1
 django-recaptcha==3.0.0
@@ -23,8 +23,8 @@ django-simple-history==3.10.1
 django-summernote==0.8.20.0
 django-tinymce==3.7.1
 djangorestframework==3.15.2
--e git+https://github.com/BirkbeckCTP/django-dynamicsites@f439c524cf964d957a75fbec4b23ad03a9a5d159#egg=dynamicsites
--e git+https://github.com/BirkbeckCTP/ebooklib@b7005c57602eeea06358ac569a4cf52c630a32ef#egg=ebooklib
+-e git+https://github.com/openlibhums/django-dynamicsites@f439c524cf964d957a75fbec4b23ad03a9a5d159#egg=dynamicsites
+-e git+https://github.com/openlibhums/ebooklib@b7005c57602eeea06358ac569a4cf52c630a32ef#egg=ebooklib
 Faker==17.6.0
 freezegun==1.2.0
 geoip2==4.8.0
@@ -36,12 +36,14 @@ django-ipware==7.0.1
 more-itertools==10.1.0
 jsmin==3.0.1
 kitchen==1.2.4
+latex2mathml==3.78.1
 libsass==0.23.0
 lxml==6.0.0
 markdown
 maxminddb==2.5.1
 mock
 mozilla-django-oidc==4.0.1
+openpyxl==3.1.5
 orcid==1.0.3
 packaging==23.2
 pdfkit==1.0.0
@@ -54,7 +56,7 @@ Pillow==10.2.0
 python-crontab==2.2.3
 python-dateutil==2.8.1
 python-docx==0.8.11
-python-magic==0.4.13
+python-magic==0.4.27
 pytz==2024.1
 requests==2.32.4
 six==1.16.0
@@ -65,3 +67,4 @@ ua-parser==0.16.1
 # See #3736
 urllib3<2
 user-agents==2.2.0
+docutils==0.21.2

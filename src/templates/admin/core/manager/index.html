@@ -67,14 +67,6 @@
         <div class="large-3 columns end">
             <div class="box" data-equalizer-watch>
                 <div class="title-area">
-                    <h2>Workflow Setup</h2>
-                </div>
-                <div class="content">
-                    <div class="button-group stacked">
-                        <a class="button" href="{% url 'core_edit_settings_group' "proofing" %}">Proofing Settings</a>
-                    </div>
-                </div>
-                <div class="title-area">
                     <h2>Content</h2>
                 </div>
                 <div class="content">
@@ -82,7 +74,8 @@
                         <a class="button" href="{% url 'cms_index' %}">Content Manager</a>
                         <a class="button" href="{% url 'cms_file_list' %}">Media Files</a>
                         <a class="button" href="{% url 'cms_submission_items' %}">Submission Page Items</a>
-                        <a class="button" href="{% url 'core_journal_contacts' %}">Journal Contacts</a>
+                        <a class="button" href="{% url 'core_contact_people' %}">Contact People</a>
+                        <a class="button" href="{% url 'core_contact_messages' %}">Contact Messages</a>
                         <a class="button" href="{% url 'core_editorial_team' %}">Editorial Team</a>
                     </div>
                 </div>
@@ -111,6 +104,7 @@
                         <a class="button" href="{% url 'core_article_images' %}">Article Images Manager</a>
                         <a class="button" href="{% url 'manage_issues' %}">Issue Manager</a>
                         <a class="button" href="{% url 'core_manager_sections' %}">Sections (Article Types)</a>
+                        <a class="button" href="{% url 'core_manager_topics' %}">Topics</a>
                         <a class="button" href="{% url 'submission_licenses' %}">Licence Manager</a>
                     </div>
                 </div>
@@ -121,7 +115,6 @@
                     <div class="button-group stacked">
                         <a class="button" href="{% url 'journal_identifier_manager' %}">DOI Manager (Beta)</a>
                         <a class="button" href="{% url 'core_edit_settings_group' "crossref" %}">Crossref Settings</a>
-                        <a class="button" href="{% url 'core_edit_settings_group' "crosscheck" %}">Crosscheck Settings</a>
                     </div>
                 </div>
 
@@ -151,6 +144,14 @@
                         <a class="button" href="{% url 'cron_reminders' %}">Scheduled Reminders</a>
                         <a class="button" href="{% url 'core_email_templates' %}">Email Templates</a>
                         <a class="button" href="{% url 'cron_readers' %}">Publication Notifications (Readers)</a>
+                    </div>
+                </div>
+                <div class="title-area">
+                    <h2>What's New</h2>
+                </div>
+                <div class="content">
+                    <div class="button-group stacked">
+                        <a class="button" href="{% url 'core_manager_whats_new' %}">What's New in Janeway 1.9</a>
                     </div>
                 </div>
             </div>

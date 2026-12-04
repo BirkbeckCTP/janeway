@@ -1,5 +1,7 @@
 {% load static %}
 {% load i18n %}
+{% load dates %}
+{% load alt_text %}
 
 
 <div class="card-panel">
@@ -8,19 +10,47 @@
         <div class="col m2 hide-on-small-and-down">
             {% if article.thumbnail_image_file %}
                 <img src="{% url 'article_file_download' 'id' article.id article.thumbnail_image_file.id %}"
-                     alt="{{ article.title|striptags|escape }}" class="responsive-img">
+                     alt="{% get_alt_text obj=article.thumbnail_image_file default=article.title|thumbnail_alt %}" class="responsive-img">
             {% elif request.journal.thumbnail_image %}
-                <img src="{% url 'journal_cover_download' %}" class="responsive-img">
+                {% blocktrans with name=request.journal asvar default_alt %}{{ name }} thumbnail icon{% endblocktrans %}{% get_alt_text obj=request.journal.thumbnail_image default=default_alt as thumbnail_alt_text %}<img src="{% url 'journal_cover_download' %}" class="responsive-img" alt="{{ thumbnail_alt_text }}">
             {% else %}
-                <img src="{% static 'common/img/icons/article.png' %}" alt="{{ article.title|striptags|escape }}"
+                <img src="{% static 'common/img/icons/article.png' %}" alt=""
                      class="responsive-img">
             {% endif %}
         </div>
 	{% endif %}
 	<div class="col m{% if not journal_settings.article.disable_article_thumbnails %}10{% else %}12{% endif %} s12">
-            <a href="{% if article.is_remote %}{{ article.remote_url }}{% else %}{{ article.url }}{% endif %}">
-                <h5 class="article-title">{{ article.title|safe }}</h5>
-            </a>
+            {% if article_group_label %}<h3 class="article-subgroup">{{ article_group_label }}</h3>{% endif %}
+            {% if article.is_remote %}
+                <a href="{{ article.remote_url }}" target="_blank">
+                    {% if level == "issuepage" %}
+                        <h3 class="article-title">
+                            {{ article.safe_title_html }}
+                            {% include "elements/icons/link_external.html" %}
+                        </h3>
+                    {% elif level == "deep" %}
+                        <h4 class="article-title">
+                            {{ article.safe_title_html }}
+                            {% include "elements/icons/link_external.html" %}
+                        </h4>
+                    {% else %}
+                        <h2 class="article-title">
+                            {{ article.safe_title_html }}
+                            {% include "elements/icons/link_external.html" %}
+                        </h2>
+                    {% endif %}
+                </a>
+            {% else %}
+                <a href="{{ article.url }}">
+                    {% if level == "issuepage" %}
+                        <h3 class="article-title">{{ article.safe_title_html }}</h3>
+                    {% elif level == "deep" %}
+                        <h4 class="article-title">{{ article.safe_title_html }}</h4>
+                    {% else %}
+                        <h2 class="article-title">{{ article.safe_title_html }}</h2>
+                    {% endif %}
+                </a>
+            {% endif %}
             <p>{% for author in article.frozen_authors.all %}{% if forloop.last %}
             {% if article.frozen_authors.all|length > 1 %} {% trans "and" %}
                 {% endif %}{% endif %}{{ author.full_name }}{% if not forloop.last %}{% if not forloop.counter == article.frozen_authors.all|length|add:-1 %}, {% endif %}{% endif %}{% endfor %}
@@ -29,7 +59,7 @@
                 <span class="date">
                     <i aria-hidden="true" class="fa fa-calendar"></i>
                     <time datetime='{{ article.date_published|date:"Y-m-d"}}'>
-                        <span role="time">{{ article.date_published|date:"Y-m-d" }}</span>
+                        <span role="time">{{ article.date_published|date_human }}</span>
                     </time>
                 </span>
 
@@ -38,6 +68,9 @@
                     <a class="issue-link" href="{{ article.issue.url }}">
                         {{ article.issue_title }}
                     </a>
+                {% endif %}
+                {% if article.section %}
+                    <i aria-hidden="true" class="fa fa-tag"></i> {{ article.section.name }}
                 {% endif %}
                 {% if article.issues.count > 1 %}
                   <p><strong><i aria-hidden="true" class="fa fa-info-circle"></i> {% trans 'Also a part of:'%}</strong></p>

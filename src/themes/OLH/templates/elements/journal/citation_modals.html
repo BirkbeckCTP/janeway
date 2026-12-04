@@ -3,20 +3,36 @@
     <div id="HarvardModal" class="reveal" data-reveal aria-labelledby="HarvardModalTitle" aria-hidden="true"
          role="dialog">
         <h2 id="HarvardModalTitle">{% trans 'Harvard-style Citation' %}</h2>
-        <p>{% for author in article.frozenauthor_set.all %}{% if not forloop.first and not forloop.last %}, {% elif forloop.last and not forloop.first %}& {% endif %}{{ author.last_name }}{% if author.name_suffix %} {{ author.name_suffix }}{% endif %},
-            {{ author.first_name|slice:"1" }}{% if forloop.last %}.{% endif %} {% endfor %}
-            ({{ article.date_published.year }}) '{{ article.title|safe }}',
-            <i>{% if journal.name %}{{ journal.name }}{% else %}{{ request.press.name }} {% trans 'Preprints' %}{% endif %}</i>.
-            {% if article.issue and article.issue.issue and article.issue.volume %}
-                {{ article.issue.volume }}({{ article.issue.issue }})
-            {% elif article.issue and article.issue.issue %}
-                {{ article.issue.issue }}
-            {% elif article.issue and article.issue.volume %}
-                {{ article.issue.volume }}
-            {% endif %}
-            {% if article.page_range %}:{{ article.page_range }}.{% endif %}
-            {% if article.identifier.id_type == 'doi' %}doi: {{ article.identifier.identifier }}{% endif %}</p>
-        <p>{% trans 'Show' %}: <a data-open="VancouverModal">{% trans 'Vancouver Citation Style' %}</a> | <a data-open="APAModal">{% trans 'APA Citation Style' %}</a></p>
+        <p>
+            <span id="harvard-cite">{% for author in article.frozenauthor_set.all %}{% if not forloop.first and not forloop.last %}, {% elif forloop.last and not forloop.first %}& {% endif %}{{ author.last_name }}{% if author.name_suffix %} {{ author.name_suffix }}{% endif %},
+                {{ author.first_name|slice:"1" }}{% if forloop.last %}.{% endif %} {% endfor %}
+                ({{ article.date_published.year }}) '{{ article.safe_title_html }}',
+                <i>{% if journal.name %}{{ journal.name }}{% else %}{{ request.press.name }} {% trans 'Preprints' %}{% endif %}</i>.
+                {% if article.issue and article.issue.issue and article.issue.volume %}
+                    {{ article.issue.volume }}({{ article.issue.issue }})
+                {% elif article.issue and article.issue.issue %}
+                    {{ article.issue.issue }}
+                {% elif article.issue and article.issue.volume %}
+                    {{ article.issue.volume }}
+                {% endif %}
+                {% if article.page_range %}:{{ article.page_range }}.{% endif %}
+                {% if article.identifier.id_type == 'doi' %}
+                    {% include "elements/doi_display.html" with doi=article.identifier.identifier title=article.stripped_title %}
+                {% endif %}
+            </span>
+            {% include "admin/elements/button_copy_element.html" with element_id="harvard-cite" %}
+        </p>
+        <p>{% trans 'Show:' %} 
+            <a data-open="VancouverModal">
+                {% trans 'Vancouver Citation Style' %}
+                {% include "elements/icons/link_modal.html" %} 
+            </a>
+             | 
+             <a data-open="APAModal">
+                {% trans 'APA Citation Style' %}
+                {% include "elements/icons/link_modal.html" %} 
+            </a>
+        </p>        
         <button class="close-button" data-close aria-label="Close modal" type="button">
             <span aria-hidden="true">&times;</span>
         </button>
@@ -25,19 +41,34 @@
     <div id="VancouverModal" class="reveal" data-reveal aria-labelledby="VancouverModalTitle" aria-hidden="true"
          role="dialog">
         <h2 id="VancouverModalTitle">{% trans 'Vancouver-style Citation' %}</h2>
-        <p>{% for author in article.frozenauthor_set.all %}{% if not forloop.first and not forloop.last %}, {% elif forloop.last and not forloop.first %}& {% endif %}{{ author.last_name }}{% if author.name_suffix %} {{ author.name_suffix }}{% endif %},
-            {{ author.first_name|slice:"1" }}{% if forloop.last %}.{% endif %} {% endfor %}
-            {{ article.title|safe }}. {% if journal.name %}{{ journal.name }}{% else %}{{ request.press.name }} {% trans 'Preprints' %}{% endif %}. {{ article.date_published.year }} {{ article.date_published.month }};
-            {% if article.issue and article.issue.issue and article.issue.volume %}
-                {{ article.issue.volume }}({{ article.issue.issue }})
-            {% elif article.issue and article.issue.issue %}
-                {{ article.issue.issue }}
-            {% elif article.issue and article.issue.volume %}
-                {{ article.issue.volume }}
-            {% endif %}
-            {% if article.page_range %}:{{ article.page_range }}.{% endif %}
-            {% if article.identifier.id_type == 'doi' %}doi: {{ article.identifier.identifier }}{% endif %}</p>
-        <p>Show: <a data-open="HarvardModal">{% trans 'Harvard Citation Style' %}</a> | <a data-open="APAModal">{% trans 'APA Citation Style' %}</a>
+        <p>
+            <span id="vancouver-cite">{% for author in article.frozenauthor_set.all %}{% if not forloop.first and not forloop.last %}, {% elif forloop.last and not forloop.first %}& {% endif %}{{ author.last_name }}{% if author.name_suffix %} {{ author.name_suffix }}{% endif %},
+                {{ author.first_name|slice:"1" }}{% if forloop.last %}.{% endif %} {% endfor %}
+                {{ article.safe_title_html }}. {% if journal.name %}{{ journal.name }}{% else %}{{ request.press.name }} {% trans 'Preprints' %}{% endif %}. {{ article.date_published.year }} {{ article.date_published.month }};
+                {% if article.issue and article.issue.issue and article.issue.volume %}
+                    {{ article.issue.volume }}({{ article.issue.issue }})
+                {% elif article.issue and article.issue.issue %}
+                    {{ article.issue.issue }}
+                {% elif article.issue and article.issue.volume %}
+                    {{ article.issue.volume }}
+                {% endif %}
+                {% if article.page_range %}:{{ article.page_range }}.{% endif %}
+                {% if article.identifier.id_type == 'doi' %}
+                    {% include "elements/doi_display.html" with doi=article.identifier.identifier title=article.stripped_title %}
+                {% endif %}
+            </span>
+            {% include "admin/elements/button_copy_element.html" with element_id="vancouver-cite" %}
+        </p>
+        <p>{% trans 'Show:' %}
+            <a data-open="HarvardModal">
+                {% trans 'Harvard Citation Style' %}
+                {% include "elements/icons/link_modal.html" %} 
+            </a>
+             | 
+             <a data-open="APAModal">
+                {% trans 'APA Citation Style' %}
+                {% include "elements/icons/link_modal.html" %} 
+            </a>
         </p>
         <button class="close-button" data-close aria-label="Close modal" type="button">
             <span aria-hidden="true">&times;</span>
@@ -47,32 +78,34 @@
     <div id="APAModal" class="reveal" data-reveal aria-labelledby="APAModalTitle" aria-hidden="true"
          role="dialog">
         <h2 id="APAModalTitle">{% trans 'APA-style Citation' %}</h2>
-        <p>{% for author in article.frozenauthor_set.all %}{% if forloop.last %}{% if not forloop.first %}
-            &amp; {% endif %}{% endif %}{{ author.last_name }},
-            {{ author.first_name|slice:"1" }}{% if forloop.last %}.{% endif %} {% endfor %}
-          ({{ article.date_published.year }}). {{ article.title|safe }}.
-          {% spaceless %}
-      <i>{% if journal.name %}{{ journal.name }}{% else %}{{ request.press.name }} {% trans 'Preprints' %}{% endif %}</i>
-            {% if article.issue and article.issue.issue and article.issue.volume %}
-              <i>, {{ article.issue.volume }}</i>
-              <span>({{ article.issue.issue }})</span>
-            {% elif article.issue and article.issue.issue %}
-              <span>, {{ article.issue.issue }}</span>
-            {% elif article.issue and article.issue.volume %}
-              <i>, {{ article.issue.volume }}</i>
-            {% endif %}
-            {% if article.page_range %}
-              <span>, {{ article.page_range }}</span>
-            {% endif %}
-            <span>.</span>
-          {% endspaceless %}
-          {% if article.identifier.is_doi %}
-            {{ article.get_doi_url }}
-          {% endif %}
-        </p>
         <p>
-          Show: <a data-open="HarvardModal">{% trans 'Harvard Citation Style' %}</a> |
-          <a data-open="VancouverModal">{% trans 'Vancouver Citation Style' %}</a>
+            <span id='apa-cite'>{% for author in article.frozenauthor_set.all %}{% if forloop.last %}{% if not forloop.first %}
+                &amp; {% endif %}{% endif %}{{ author.last_name }},
+                {{ author.first_name|slice:"1" }}{% if forloop.last %}.{% endif %} {% endfor %}
+                ({{ article.date_published.year }}, {{ article.date_published.month }} {{ article.date_published.day }}). {{ article.safe_title_html }}.
+        <i>{% if journal.name %}{{ journal.name }}{% else %}{{ request.press.name }} {% trans 'Preprints' %}{% endif %}</i>
+                {% if article.issue and article.issue.issue and article.issue.volume %}
+                    {{ article.issue.volume }}({{ article.issue.issue }})
+                {% elif article.issue and article.issue.issue %}
+                    {{ article.issue.issue }}
+                {% elif article.issue and article.issue.volume %}
+                    {{ article.issue.volume }}{% endif %}
+                {% if article.page_range %}:{{ article.page_range }}.{% endif %}
+                {% if article.identifier.id_type == 'doi' %}
+                    {% include "elements/doi_display.html" with doi=article.identifier.identifier title=article.stripped_title %}
+                {% endif %}
+            </span>
+            {% include "admin/elements/button_copy_element.html" with element_id="apa-cite" %}
+        </p>
+        <p>{% trans 'Show:' %}
+            <a data-open="HarvardModal">
+                {% trans 'Harvard Citation Style' %}
+                {% include "elements/icons/link_modal.html" %}
+            </a>
+            |
+            <a data-open="VancouverModal">
+                {% trans 'Vancouver Citation Style' %}     {% include "elements/icons/link_modal.html" %}
+            </a>
         </p>
         <button class="close-button" data-close aria-label="Close modal" type="button">
             <span aria-hidden="true">&times;</span>

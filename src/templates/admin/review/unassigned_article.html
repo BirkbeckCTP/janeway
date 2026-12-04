@@ -1,9 +1,10 @@
 {% extends "admin/core/base.html" %}
-{% load static roles i18n securitytags %}
+{% load static roles i18n securitytags hooks %}
 
-{% block title %}Unassigned {{ article.title }}{% endblock %}
+
+{% block title %}Unassigned {{ article.stripped_title }}{% endblock %}
 {% block title-section %}Unassigned{% endblock %}
-{% block title-sub %}#{{ article.pk }} / {{ article.correspondence_author.last_name|se_can_see_pii:article }} / {{ article.safe_title }}{% endblock %}
+{% block title-sub %}{% include "admin/elements/article_title_sub_pii.html" %}{% endblock %}
 
 {% block breadcrumbs %}
     {{ block.super }}
@@ -46,7 +47,7 @@
                         <th colspan="4">Abstract</th>
                     </tr>
                     <tr>
-                        <td colspan="4">{{ article.abstract|safe }}</td>
+                        <td colspan="4">{{ article.safe_abstract_html }}</td>
                     </tr>
                     {% if journal_settings.general.submission_summary %}
                         <tr>
@@ -79,7 +80,7 @@
                     {% endif %}
                     {% for field_answer in article.fieldanswer_set.all %}
                         <tr>
-                            <th colspan="4">{{ field_answer.field.name }}</th>
+                            <th colspan="4">{{ field_answer.name }}</th>
                         </tr>
                         <tr>
                             <td colspan="4">{{ field_answer.answer|safe }}</td>
@@ -114,13 +115,7 @@
                 <h2 id="files-block">Files</h2>
             </div>
             <div class="content">
-                {% if journal_settings.crosscheck.enable %}
-                <p>
-                    <small>
-                        {% trans 'To check an article for possible plagiarism, you can send an article for an automated Similarity Check via iThenticate by clicking Send below. The report then takes a few minutes to be generated, so refresh this page; results will be displayed under Similarity Check when ready.' %}
-                    </small>
-                </p>
-                {% endif %}
+                {% hook 'unassigned_files_intro' %}
                 <table class="table scroll small">
                     <tr>
                         <th>Label</th>
@@ -132,11 +127,8 @@
                         {% if can_see_pii %}
                         <th>File History</th>
                         {% endif %}
-                        {% if journal_settings.crosscheck.enable %}
-                            <th>Similarity Check</th>{% endif %}
+                        {% hook 'unassigned_file_table_header' %}
                     </tr>
-                    <form method="POST">
-                        {% csrf_token %}
                         {% for file in article.manuscript_files.all %}
                             <tr>
                                 <td>{{ file.label }}</td>
@@ -153,21 +145,9 @@
                                     <a href="{% url 'file_history' article.pk file.pk %}?return={% url 'review_unassigned_article' article.pk %}"><i
                                             class="fa fa-history">&nbsp;</i></a></td>
                                 {% endif %}
-                                {% if journal_settings.crosscheck.enable %}
-                                    <td>{% if not article.ithenticate_id %}
-                                        <button type="submit" name="crosscheck" value="{{ file.id }}"><i
-                                                class="fa fa-cloud-upload"></i> Send</button>
-                                    {% else %}
-                                        <a href="{% url 'review_crosscheck' article.pk %}" target="_blank"><i
-                                                class="fa fa-book">&nbsp;</i>View Report
-                                            {% if article.ithenticate_score %} ({{ article.ithenticate_score }}
-                                                %){% else %}(Score Pending){% endif %}</a>
-                                    {% endif %}
-                                    </td>
-                                {% endif %}
+                                {% hook 'unassigned_file_table_row' %}
                             </tr>
                         {% endfor %}
-                    </form>
                     {% for file in article.data_figure_files.all %}
                         <tr>
                             <td>{{ file.label }}</td>
@@ -269,12 +249,21 @@
                 <h2>Actions</h2>
             </div>
             <div class="content">
+              <ul class="menu vertical actions">
+                {% with stats=article.discussion_stats %}
+                  <li>
+                    <a href="{% url 'discussion_threads' 'article' article.pk %}">
+                      <i class="fa fa-pencil action-icon">&nbsp;</i>{{ stats.threads }}
+                      Discussion{{ stats.threads|pluralize }}
+                      {% if stats.threads %}
+                        ({{ stats.posts }} post{{ stats.posts|pluralize }})
+                      {% endif %}
+                    </a>
+                  </li>
+                  </ul>
+                {% endwith %}
                 {% if article.stage == 'Unassigned' and not article.stage == 'Assigned' %}
-                    {% if journal_settings.crosscheck.enable and not article.ithenticate_id %}
-                        <div class="bs-callout bs-callout-danger">
-                            {% trans 'This paper has not had an automatic plagiarism check. If you wish to do so you can run a' %} <a href="{% url 'review_unassigned_article' article.pk %}#files-block">{% trans 'Similarity Check via iThenticate' %}</a> .</small></p>
-                        </div>
-                    {% endif %}
+                    {% hook 'unassigned_actions_notice' %}
                     {% if article.editors %}
                         <ul class="menu vertical actions">
                             <li>
@@ -284,10 +273,11 @@
                                     class="fa fa-check-circle action-icon">&nbsp;</i>Accept Article</a></li>
                             <li><a href="{% url 'review_decision' article.id 'decline' %}"><i
                                     class="fa fa-minus-circle action-icon">&nbsp;</i>Decline Article</a></li>
+                            {% hook 'unassigned_additional_actions' %}
                         </ul>
                     {% else %}
                         <div class="bs-callout bs-callout-info">
-                            <small>Before you can perform actions on an article you must assign an Editor.</small>
+                            <small>Before you can perform any other actions on an article you must assign an Editor.</small>
                         </div>
                     {% endif %}
                 {% else %}
@@ -297,6 +287,7 @@
                 {% endif %}
             </div>
         </div>
+        {% include "admin/elements/contacts_box.html" %}
     </div>
 
 
@@ -304,4 +295,5 @@
 
 {% block js %}
     {% include "admin/elements/datatables.html" with target="#editors" page_length=5 %}
+     <script type="text/javascript" src="{% static 'admin/js/popup.js' %}"></script>
 {% endblock js %}
