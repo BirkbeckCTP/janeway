@@ -56,15 +56,20 @@ def copy_files(src_path, dest_path):
                 shutil.copytree(full_file_name, dir_dest)
 
 
-def mycb(bytes_transferred):
-    print("{0} kb transferred".format(bytes_transferred / 1024))
+class UploadProgress:
+    # boto3 passes the bytes sent since the last call, not a running total.
+    def __init__(self):
+        self.total = 0
+
+    def __call__(self, bytes_transferred):
+        self.total += bytes_transferred
+        print("{0} kb transferred".format(self.total // 1024))
 
 
 def handle_s3(tmp_path, start_time):
     print("Sending to S3.")
     file_name = "{0}.zip".format(start_time)
     file_path = os.path.join(settings.BASE_DIR, "files", "temp", file_name)
-    f = open(file_path, "rb")
 
     END_POINT = settings.END_POINT
     S3_HOST = settings.S3_HOST
@@ -79,12 +84,13 @@ def handle_s3(tmp_path, start_time):
         aws_secret_access_key=settings.S3_SECRET_KEY,
     )
 
-    s3.upload_fileobj(
-        f,
-        settings.S3_BUCKET_NAME,
-        UPLOADED_FILENAME,
-        Callback=mycb,
-    )
+    with open(file_path, "rb") as f:
+        s3.upload_fileobj(
+            f,
+            settings.S3_BUCKET_NAME,
+            UPLOADED_FILENAME,
+            Callback=UploadProgress(),
+        )
 
 
 def handle_directory(tmp_path, start_time):
