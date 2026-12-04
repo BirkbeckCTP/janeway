@@ -1213,3 +1213,77 @@ class ReviewObjectScopingTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.article.refresh_from_db()
         self.assertEqual(self.article.stage, submission_models.STAGE_UNDER_REVIEW)
+
+
+@override_settings(URL_CONFIG="domain")
+class ReviewFormScopeTests(TestCase):
+    """Review form management only reaches the current journal's forms."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        cls.editor = helpers.create_editor(cls.journal_one)
+        cls.own_form = helpers.create_review_form(cls.journal_one)
+        cls.other_form = helpers.create_review_form(cls.journal_two)
+
+    def setUp(self):
+        self.own_element = review_models.ReviewFormElement.objects.create(
+            name="Own", kind="text", order=1
+        )
+        self.own_form.elements.add(self.own_element)
+        self.other_element = review_models.ReviewFormElement.objects.create(
+            name="Other", kind="text", order=1
+        )
+        self.other_form.elements.add(self.other_element)
+        self.client.force_login(self.editor)
+
+    def get(self, url):
+        return self.client.get(url, SERVER_NAME=self.journal_one.domain)
+
+    def post(self, url, data):
+        return self.client.post(url, data, SERVER_NAME=self.journal_one.domain)
+
+    def test_other_journal_form_cannot_be_opened(self):
+        for url_name in ("edit_review_form", "preview_form"):
+            with self.subTest(url_name=url_name):
+                url = reverse(url_name, kwargs={"form_id": self.other_form.pk})
+                self.assertEqual(self.get(url).status_code, 404)
+
+    def test_other_journal_form_cannot_be_renamed(self):
+        url = reverse("edit_review_form", kwargs={"form_id": self.other_form.pk})
+        self.post(
+            url, {"review_form": "", "name": "Changed", "intro": "i", "thanks": "t"}
+        )
+        self.other_form.refresh_from_db()
+        self.assertEqual(self.other_form.name, "A Form")
+
+    def test_other_form_element_cannot_be_opened(self):
+        url = reverse(
+            "edit_review_form_element",
+            kwargs={"form_id": self.own_form.pk, "element_id": self.other_element.pk},
+        )
+        self.assertEqual(self.get(url).status_code, 404)
+
+    def test_other_form_element_cannot_be_deleted(self):
+        url = reverse("edit_review_form", kwargs={"form_id": self.own_form.pk})
+        self.post(url, {"delete": self.other_element.pk})
+        self.assertTrue(
+            review_models.ReviewFormElement.objects.filter(
+                pk=self.other_element.pk
+            ).exists()
+        )
+
+    def test_own_form_element_can_be_opened_and_deleted(self):
+        url = reverse(
+            "edit_review_form_element",
+            kwargs={"form_id": self.own_form.pk, "element_id": self.own_element.pk},
+        )
+        self.assertEqual(self.get(url).status_code, 200)
+        url = reverse("edit_review_form", kwargs={"form_id": self.own_form.pk})
+        self.post(url, {"delete": self.own_element.pk})
+        self.assertFalse(
+            review_models.ReviewFormElement.objects.filter(
+                pk=self.own_element.pk
+            ).exists()
+        )

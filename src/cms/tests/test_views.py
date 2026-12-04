@@ -5,9 +5,13 @@ __maintainer__ = "Open Library of Humanities"
 
 from unittest.mock import patch
 
+from django.contrib.contenttypes.models import ContentType
 from django.shortcuts import Http404
+from django.test import TestCase, override_settings
+from django.urls import reverse
 
-from cms import views as cms_views
+from cms import models, views as cms_views
+from utils.testing import helpers
 from cms.tests import test_models
 
 
@@ -66,3 +70,69 @@ class ViewTests(test_models.TestCaseWithCMSData):
             cms_views.view_page(self.request_press, "test-name")
         self.press_cms_page.template = ""
         self.press_cms_page.save()
+
+
+@override_settings(URL_CONFIG="domain")
+class CMSScopeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        cls.editor = helpers.create_editor(cls.journal_one)
+        journal_type = ContentType.objects.get_for_model(cls.journal_one)
+        cls.own_nav = models.NavigationItem.objects.create(
+            content_type=journal_type,
+            object_id=cls.journal_one.pk,
+            link_name="Own",
+            link="own",
+        )
+        cls.other_nav = models.NavigationItem.objects.create(
+            content_type=journal_type,
+            object_id=cls.journal_two.pk,
+            link_name="Other",
+            link="other",
+        )
+
+    def setUp(self):
+        self.client.force_login(self.editor)
+
+    def get(self, url):
+        return self.client.get(url, SERVER_NAME=self.journal_one.domain)
+
+    def post(self, url, data):
+        return self.client.post(url, data, SERVER_NAME=self.journal_one.domain)
+
+    def test_other_site_nav_item_cannot_be_opened(self):
+        url = reverse("cms_nav_edit", kwargs={"nav_id": self.other_nav.pk})
+        self.assertEqual(self.get(url).status_code, 404)
+
+    def test_own_nav_item_can_be_opened(self):
+        url = reverse("cms_nav_edit", kwargs={"nav_id": self.own_nav.pk})
+        self.assertEqual(self.get(url).status_code, 200)
+
+    def test_nav_toggle_ignores_other_journal_fields(self):
+        self.post(reverse("cms_nav"), {"nav": "is_archived"})
+        self.journal_one.refresh_from_db()
+        self.assertFalse(self.journal_one.is_archived)
+
+    def test_nav_toggle_still_toggles_nav_fields(self):
+        before = self.journal_one.nav_news
+        self.post(reverse("cms_nav"), {"nav": "nav_news"})
+        self.journal_one.refresh_from_db()
+        self.assertEqual(self.journal_one.nav_news, not before)
+
+    def test_nav_toggle_toggles_every_template_field(self):
+        for field in (
+            "nav_home",
+            "nav_news",
+            "nav_articles",
+            "nav_issues",
+            "nav_contact",
+            "nav_start",
+            "nav_review",
+            "nav_sub",
+        ):
+            before = getattr(self.journal_one, field)
+            self.post(reverse("cms_nav"), {"nav": field})
+            self.journal_one.refresh_from_db()
+            self.assertEqual(getattr(self.journal_one, field), not before, field)

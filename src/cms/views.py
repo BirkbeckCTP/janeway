@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 from security.decorators import editor_user_required
 from cms import models, forms, logic
 from core import files
+from core.model_utils import get_site_object_or_404
 from core import models as core_models
 from core.forms import XSLFileForm
 from journal import models as journal_models
@@ -197,6 +198,18 @@ def page_manage(request, page_id=None):
     return render(request, template, context)
 
 
+NAV_TOGGLE_FIELDS = (
+    "nav_home",
+    "nav_news",
+    "nav_articles",
+    "nav_issues",
+    "nav_contact",
+    "nav_start",
+    "nav_review",
+    "nav_sub",
+)
+
+
 @editor_user_required
 @GET_language_override
 def nav(request, nav_id=None):
@@ -209,7 +222,9 @@ def nav(request, nav_id=None):
     with translation.override(request.override_language):
         nav_to_edit = None
         if nav_id:
-            nav_to_edit = get_object_or_404(models.NavigationItem, pk=nav_id)
+            nav_to_edit = get_site_object_or_404(
+                models.NavigationItem, request.site_type, pk=nav_id
+            )
         form = forms.NavForm(instance=nav_to_edit, request=request)
 
         top_nav_items = models.NavigationItem.objects.filter(
@@ -223,7 +238,7 @@ def nav(request, nav_id=None):
                 request.journal,
             )
 
-        if request.POST.get("nav"):
+        if request.POST.get("nav") in NAV_TOGGLE_FIELDS and request.journal:
             attr = request.POST.get("nav")
             setattr(request.journal, attr, not getattr(request.journal, attr))
             request.journal.save()

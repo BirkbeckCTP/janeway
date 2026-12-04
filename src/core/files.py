@@ -392,7 +392,12 @@ def transform_with_xsl(xml_path, xsl_path, recover=False):
             xml_dom = etree.parse(xml_path, parser=parser)
         else:
             raise
-    xsl_transform = etree.XSLT(etree.parse(xsl_path))
+    # Journals can upload their own XSLT, so stop it reading or writing files
+    # and network resources.
+    xsl_transform = etree.XSLT(
+        etree.parse(xsl_path),
+        access_control=etree.XSLTAccessControl.DENY_ALL,
+    )
     try:
         transformed_dom = xsl_transform(xml_dom)
         return transformed_dom

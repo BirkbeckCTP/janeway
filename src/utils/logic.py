@@ -46,10 +46,9 @@ def parse_mailgun_webhook(post):
 
 
 def verify_webhook(token, timestamp, signature):
-    api_key = settings.MAILGUN_ACCESS_KEY.encode("utf-8")
-    timestamp = timestamp.encode("utf-8")
-    token = token.encode("utf-8")
-    signature = signature.encode("utf-8")
+    if not (token and timestamp and signature):
+        return False
+    api_key = settings.MAILGUN_WEBHOOK_SIGNING_KEY.encode("utf-8")
 
     hmac_digest = hmac.new(
         key=api_key,
@@ -57,7 +56,7 @@ def verify_webhook(token, timestamp, signature):
         digestmod=hashlib.sha256,
     ).hexdigest()
 
-    return hmac.compare_digest(signature, hmac_digest.encode("utf-8"))
+    return hmac.compare_digest(signature.encode("utf-8"), hmac_digest.encode("utf-8"))
 
 
 def send_bounce_notification_to_event_actor(event):

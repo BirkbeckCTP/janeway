@@ -8,6 +8,7 @@ from django.db.models import Count
 from django.utils import translation
 
 from comms import models, forms, logic
+from core.model_utils import get_site_object_or_404
 from core import models as core_models
 from security.decorators import editor_user_required, file_user_required, has_request
 from utils.decorators import GET_language_override
@@ -72,9 +73,8 @@ def manage_news(request, news_pk=None):
     """
     with translation.override(request.override_language):
         if news_pk:
-            news_item = get_object_or_404(
-                models.NewsItem,
-                pk=news_pk,
+            news_item = get_site_object_or_404(
+                models.NewsItem, request.site_type, pk=news_pk
             )
             action = "edit"
         else:

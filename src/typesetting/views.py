@@ -1424,8 +1424,16 @@ def article_file_make_galley(request, article_id, file_id):
     :param file_id: the file ID for which to view the history
     :return: a redirect to the URL at the GET parameter 'return'
     """
-    article_object = get_object_or_404(submission_models.Article, pk=article_id)
-    janeway_file = get_object_or_404(core_models.File, pk=file_id)
+    article_object = get_object_or_404(
+        submission_models.Article,
+        pk=article_id,
+        journal=request.journal,
+    )
+    janeway_file = get_object_or_404(
+        core_models.File,
+        pk=file_id,
+        article_id=article_object.pk,
+    )
 
     blob = janeway_file.get_file(article_object, as_bytes=True)
     content_file = ContentFile(blob)

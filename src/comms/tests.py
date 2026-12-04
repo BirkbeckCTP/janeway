@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
@@ -116,3 +116,40 @@ class NewsViewsTest(TestCase):
             core_models.File.objects.filter(pk=image_file.pk).exists(),
             msg="File was not deleted as expected.",
         )
+
+
+@override_settings(URL_CONFIG="domain")
+class ManageNewsScopeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        cls.editor = helpers.create_editor(cls.journal_one)
+        journal_type = ContentType.objects.get_for_model(cls.journal_one)
+        cls.own_item = helpers.create_news_item(
+            journal_type, cls.journal_one.pk, title="Own", posted_by=cls.editor
+        )
+        cls.other_item = helpers.create_news_item(
+            journal_type, cls.journal_two.pk, title="Other", posted_by=cls.editor
+        )
+        cls.press_item = helpers.create_news_item(
+            ContentType.objects.get_for_model(cls.press),
+            cls.press.pk,
+            title="Press",
+            posted_by=cls.editor,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.editor)
+
+    def get(self, item):
+        url = reverse("core_manager_edit_news", kwargs={"news_pk": item.pk})
+        return self.client.get(url, SERVER_NAME=self.journal_one.domain)
+
+    def test_other_site_news_cannot_be_edited(self):
+        for item in (self.other_item, self.press_item):
+            with self.subTest(item=item.title):
+                self.assertEqual(self.get(item).status_code, 404)
+
+    def test_own_news_can_be_edited(self):
+        self.assertEqual(self.get(self.own_item).status_code, 200)

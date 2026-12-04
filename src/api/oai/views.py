@@ -42,6 +42,20 @@ def oai_view_factory(request, *args, **kwargs):
         return OAIErrorResponse.as_view(error=oai_error)(request)
 
 
+def published_articles(qs):
+    return qs.filter(
+        stage=submission_models.STAGE_PUBLISHED,
+        date_published__lte=timezone.now(),
+    )
+
+
+def published_preprints(qs):
+    return qs.filter(
+        stage=submission_models.STAGE_PREPRINT_PUBLISHED,
+        date_published__lte=timezone.now(),
+    )
+
+
 class OAIListRecords(OAIPagedModelView):
     # default is OAI_DC
     template_name = "apis/OAI_ListRecords.xml"
@@ -81,10 +95,10 @@ class OAIListRecords(OAIPagedModelView):
                             else filter_parts[0],
                             pk=filter_parts[2],
                         )
-                        queryset = issue.articles.filter(
-                            date_published__isnull=False,
+                        queryset = published_articles(
+                            queryset.filter(pk__in=issue.articles.values("pk"))
                         )
-                    except journal_models.Issue.DoesNotExist:
+                    except (ValueError, journal_models.Issue.DoesNotExist):
                         queryset = submission_models.Article.objects.none()
                 elif filter_parts[1] == "section":
                     # Section
@@ -102,10 +116,7 @@ class OAIListRecords(OAIPagedModelView):
         return qs
 
     def filter_is_published(self, qs):
-        return qs.filter(
-            stage=submission_models.STAGE_PUBLISHED,
-            date_published__lte=timezone.now(),
-        )
+        return published_articles(qs)
 
     def get_context_data(self, *args, **kwargs):
         context = super().get_context_data(*args, **kwargs)
@@ -163,19 +174,23 @@ class OAIGetRecord(TemplateView):
         except (ValueError, AttributeError):
             raise exceptions.OAIBadArgument()
 
+        articles = published_articles(submission_models.Article.objects.all())
+        if self.request.journal:
+            articles = articles.filter(journal=self.request.journal)
+        else:
+            articles = articles.filter(journal__hide_from_press=False)
+
         try:
             if id_type == "id":
-                article = submission_models.Article.objects.get(
-                    id=identifier,
-                    stage=submission_models.STAGE_PUBLISHED,
-                )
+                article = articles.get(id=identifier)
             else:
                 article = Identifier.objects.get(
                     id_type=id_type,
                     identifier=identifier,
-                    article__stage=submission_models.STAGE_PUBLISHED,
+                    article__in=articles,
                 ).article
         except (
+            ValueError,
             Identifier.DoesNotExist,
             submission_models.Article.DoesNotExist,
         ):
@@ -292,10 +307,7 @@ class OAIListPreprintRecords(OAIPagedModelView):
         return queryset
 
     def filter_is_published(self, qs):
-        return qs.filter(
-            stage=submission_models.STAGE_PREPRINT_PUBLISHED,
-            date_published__lte=timezone.now(),
-        )
+        return published_preprints(qs)
 
     def get_context_data(self, *args, **kwargs):
         context = super().get_context_data(*args, **kwargs)
@@ -324,14 +336,12 @@ class OAIGetPreprintRecord(OAIGetRecord):
             raise exceptions.OAIBadArgument()
 
         try:
-            article = repo_models.Preprint.objects.get(
-                id=identifier,
-                stage=repo_models.STAGE_PREPRINT_PUBLISHED,
-            )
-        except (
-            Identifier.DoesNotExist,
-            submission_models.Article.DoesNotExist,
-        ):
+            article = published_preprints(
+                repo_models.Preprint.objects.filter(
+                    repository=self.request.repository,
+                )
+            ).get(id=identifier)
+        except (ValueError, repo_models.Preprint.DoesNotExist):
             raise exceptions.OAIDoesNotExist()
 
         return article

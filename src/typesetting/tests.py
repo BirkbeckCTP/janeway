@@ -180,6 +180,43 @@ class TestTypesetting(TestCase):
                 func.called, "Security Error: Non priviledged user can manage file."
             )
 
+    def test_anonymous_user_cannot_manage_file(self):
+        func = Mock()
+        decorated_func = security.user_can_manage_file(func)
+        request = Mock(HttpRequest)
+        request.user = Mock(is_anonymous=True)
+        request.journal = self.journal_one
+        request.path = "/typesetting/file/"
+
+        response = decorated_func(request, file_id=self.private_file.pk)
+
+        self.assertFalse(func.called)
+        self.assertEqual(response.status_code, 302)
+
+    def test_anonymous_download_redirects_to_login(self):
+        url = reverse(
+            "typesetting_download_file",
+            kwargs={
+                "article_id": self.article_in_typesetting.pk,
+                "file_id": self.private_file.pk,
+            },
+        )
+        response = self.client.get(url, SERVER_NAME=self.journal_one.domain)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("core_login"), response["Location"])
+
+    def test_editor_of_another_journal_cannot_manage_file(self):
+        func = Mock()
+        decorated_func = security.user_can_manage_file(func)
+        other_editor = helpers.create_editor(
+            self.journal_two, email="typesetting-other-editor@example.org"
+        )
+        request = self.prepare_request_with_user(other_editor, self.journal_two)
+
+        with self.assertRaises(PermissionDenied):
+            decorated_func(request, file_id=self.private_file.pk)
+        self.assertFalse(func.called)
+
     def test_good_user_can_preview_typesetting_article(self):
         func = Mock()
         kwargs = {"assignment_id": self.typesetting_assignment.pk}
@@ -207,6 +244,39 @@ class TestTypesetting(TestCase):
         )
         with self.assertRaises(PermissionDenied):
             decorated_func(request, **kwargs)
+
+    def make_galley_url(self, article, file_object):
+        return "{}?return=/".format(
+            reverse(
+                "typesetting_article_file_make_galley",
+                kwargs={"article_id": article.pk, "file_id": file_object.pk},
+            )
+        )
+
+    def test_make_galley_rejects_article_from_another_journal(self):
+        other_article = helpers.create_article(self.journal_two)
+        other_file = core_models.File.objects.create(
+            article_id=other_article.pk,
+            original_filename="other.xml",
+            uuid_filename="other.xml",
+        )
+        self.client.force_login(self.editor)
+        response = self.client.get(
+            self.make_galley_url(other_article, other_file),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertIn(response.status_code, (403, 404))
+        self.assertFalse(other_article.galley_set.exists())
+
+    def test_make_galley_rejects_file_from_another_article(self):
+        self.client.force_login(self.editor)
+        galleys_before = self.active_article.galley_set.count()
+        response = self.client.get(
+            self.make_galley_url(self.active_article, self.galley_file),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.active_article.galley_set.count(), galleys_before)
 
     def test_archive_stage_hides_task(self):
         self.client.force_login(self.typesetter)

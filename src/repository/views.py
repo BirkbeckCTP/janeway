@@ -2470,6 +2470,7 @@ def list_review_recommendations(request):
         try:
             recommendation = models.ReviewRecommendation.objects.get(
                 pk=recommendation_id,
+                repository=request.repository,
             )
             if not recommendation.review_set.exists():
                 recommendation.delete()

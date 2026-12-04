@@ -3,6 +3,8 @@ __author__ = "Martin Paul Eve & Andy Byers"
 __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
+import hashlib
+import hmac
 import io
 import os
 
@@ -17,6 +19,7 @@ from django.contrib.admin.sites import site
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.template.engine import Engine
+from django.urls import reverse
 
 import mock
 from utils import (
@@ -1742,3 +1745,45 @@ class CheckMailgunStatCommandTests(TestCase):
         call_command("check_mailgun_stat")
         self.log_entry.refresh_from_db()
         self.assertEqual(self.log_entry.message_status, "accepted")
+
+
+class MailgunWebhookSignatureTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.press = helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        cls.log_entry = util_models.LogEntry.objects.create(
+            types="Email", message_id="mailgun-sig-test", message_status="sent"
+        )
+
+    def post(self, signature_key="key-test"):
+        timestamp, token = "1700000000", "abc123"
+        signature = hmac.new(
+            signature_key.encode(), f"{timestamp}{token}".encode(), hashlib.sha256
+        ).hexdigest()
+        return self.client.post(
+            reverse("mailgun_webhook"),
+            {
+                "Message-Id": "mailgun-sig-test",
+                "event": "delivered",
+                "timestamp": timestamp,
+                "token": token,
+                "signature": signature,
+            },
+        )
+
+    @override_settings(MAILGUN_WEBHOOK_SIGNING_KEY="key-test")
+    def test_valid_signature_accepted(self):
+        self.assertEqual(self.post().status_code, 200)
+        self.log_entry.refresh_from_db()
+        self.assertEqual(self.log_entry.message_status, "delivered")
+
+    @override_settings(MAILGUN_WEBHOOK_SIGNING_KEY="key-test")
+    def test_bad_signature_rejected(self):
+        self.assertEqual(self.post(signature_key="wrong").status_code, 403)
+        self.log_entry.refresh_from_db()
+        self.assertEqual(self.log_entry.message_status, "sent")
+
+    @override_settings(MAILGUN_ACCESS_KEY="key-test", MAILGUN_WEBHOOK_SIGNING_KEY="")
+    def test_unsigned_accepted_without_signing_key(self):
+        self.assertEqual(self.post(signature_key="wrong").status_code, 200)

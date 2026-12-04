@@ -1,5 +1,6 @@
 {% extends "admin/core/base.html" %}
 {% load static %}
+{% load i18n %}
 
 {% load securitytags %}
 {% load files %}
@@ -61,9 +62,11 @@
                         <td></td>
                         <td></td>
                         <td>{% if can_edit_file_flag %}
-                        <a href="{% url 'file_reinstate' article.pk file.pk file_history.pk %}?return={% url 'file_history' article.pk file.pk %}%3Freturn%3D{{ request.GET.return|urlencode }}"><i class="fa fa-recycle">
-                            &nbsp;</i></a>{% endif %}</td>
-                        {% if request.user.is_admin %}<td><a href="{% url 'admin:core_filehistory_change' file_history.pk %}"><span class="fa fa-cogs"> </span></a></td>{% endif %}
+                        <form method="POST" action="{% url 'file_reinstate' article.pk file.pk file_history.pk %}?return={% url 'file_history' article.pk file.pk %}%3Freturn%3D{{ request.GET.return|urlencode }}">
+                            {% csrf_token %}
+                            <button type="submit" class="button small"><i class="fa fa-recycle" aria-hidden="true">&nbsp;</i><span class="show-for-sr">{% trans "Re-instate this version" %}</span></button>
+                        </form>{% endif %}</td>
+                        {% if request.user.is_admin %}<td><a href="{% url 'admin:core_filehistory_change' file_history.pk %}"><span class="fa fa-cogs" aria-hidden="true"> </span><span class="show-for-sr">{% trans "Edit in admin" %}</span></a></td>{% endif %}
                     </tr>
                 {% empty %}
                     <tr>

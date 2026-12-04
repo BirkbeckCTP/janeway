@@ -1332,18 +1332,25 @@ def edit_plugin_settings_groups(
     :return: HttpResponse object
     """
     if journal != "0":
-        journal = journal_models.Journal.objects.get(fk=int(journal))
-    else:
+        if not request.journal or int(journal) != request.journal.pk:
+            raise Http404
+        journal = request.journal
+    elif request.user.is_staff:
         journal = None
+    else:
+        raise Http404
 
     from utils import models as utils_models
 
-    plugin = utils_models.Plugin.objects.get(name=plugin)
+    plugin = get_object_or_404(utils_models.Plugin, name=plugin)
 
     module_name = "{0}.{1}.plugin_settings".format("plugins", plugin.name)
     plugin_settings = import_module(module_name)
     manager_url = getattr(plugin_settings, "MANAGER_URL", "")
-    settings = getattr(plugin_settings, setting_group_name, "")()
+    # Plugins must list the functions this view may call.
+    if setting_group_name not in getattr(plugin_settings, "SETTINGS_GROUPS", ()):
+        raise Http404
+    settings = getattr(plugin_settings, setting_group_name)()
 
     if not settings:
         raise Http404
@@ -1660,11 +1667,28 @@ def user_history(request, user_id):
     """
 
     user = get_object_or_404(models.Account, pk=user_id)
-    content_type = ContentType.objects.get_for_model(user)
-    log_entries = util_models.LogEntry.objects.filter(
-        content_type=content_type,
-        object_id=user.pk,
-        is_email=True,
+    # Leave out emails about another journal or its articles.
+    article_type = ContentType.objects.get_for_model(submission_models.Article)
+    journal_type = ContentType.objects.get_for_model(journal_models.Journal)
+    log_entries = (
+        util_models.LogEntry.objects.filter(
+            is_email=True,
+            addressee__email__iexact=user.email,
+        )
+        .filter(
+            Q(
+                content_type=article_type,
+                object_id__in=submission_models.Article.objects.filter(
+                    journal=request.journal,
+                ).values("pk"),
+            )
+            | Q(
+                content_type=journal_type,
+                object_id=getattr(request.journal, "pk", None),
+            )
+            | ~Q(content_type__in=[article_type, journal_type])
+        )
+        .distinct()
     )
 
     template = "core/manager/users/history.html"
@@ -2162,7 +2186,9 @@ def add_member_to_group(request, group_id, user_id=None):
 
     if "delete" in request.POST:
         delete_id = request.POST.get("delete")
-        membership = get_object_or_404(models.EditorialGroupMember, pk=delete_id)
+        membership = get_object_or_404(
+            models.EditorialGroupMember, pk=delete_id, group=group
+        )
         membership.delete()
         return redirect(
             reverse("core_editorial_member_to_group", kwargs={"group_id": group.pk})
@@ -2446,7 +2472,7 @@ def section_list(request):
 
     if request.POST and "delete" in request.POST:
         section_id = request.POST.get("delete")
-        section_to_delete = get_object_or_404(submission_models.Section, pk=section_id)
+        section_to_delete = get_object_or_404(section_objects, pk=section_id)
 
         if section_to_delete.article_count():
             messages.add_message(
