@@ -128,7 +128,7 @@ urlpatterns = [
     ),
     path("cover/", views.serve_journal_cover, name="journal_cover_download"),
     path(
-        "volume/<int:volume_number>/issue/<int:issue_number>/",
+        "volume/<int:volume_number>/issue/<str:issue_number>/",
         views.volume,
         name="journal_volume",
     ),
