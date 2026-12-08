@@ -1442,6 +1442,26 @@ class InReviewActionsTests(TestCase):
         )
         self.assertNotContains(response, "Move to Next Stage")
 
+    def test_accepted_article_next_stage_action_opens_modal(self):
+        """The action menu must not link to the POST-only view (405)."""
+        self.article.stage = submission_models.STAGE_ACCEPTED
+        self.article.save()
+        self.client.force_login(self.editor)
+        response = self.client.get(
+            reverse(
+                "review_in_review",
+                kwargs={"article_id": self.article.pk},
+            ),
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.status_code, 200)
+        move_url = reverse(
+            "move_to_next_workflow_element",
+            kwargs={"article_id": self.article.pk},
+        )
+        self.assertNotContains(response, f'<a href="{move_url}">')
+        self.assertContains(response, 'data-open="move_to_next_modal"')
+
 
 class DecisionHelperDraftDecisionTests(TestCase):
     @classmethod

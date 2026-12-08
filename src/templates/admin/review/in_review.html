@@ -282,7 +282,7 @@
                                 Management</a></li>
                         {% if article.stage == 'Accepted' %}
                             <li>
-                                <a href="{% url 'move_to_next_workflow_element' article.pk %}">
+                                <a href="#" data-open="move_to_next_modal">
                                     <i class="fa fa-arrow-circle-right action-icon">&nbsp;</i>
                                     {% trans 'Move to Next Stage' %}
                                 </a>
