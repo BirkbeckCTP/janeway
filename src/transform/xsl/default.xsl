@@ -1730,6 +1730,24 @@
           <xsl:apply-templates/>
     </xsl:template>
 
+    <xsl:template match="media" mode="mediacms">
+      <div class="media video-content">
+        <div class="media-inline video-inline">
+          <div class="acta-inline-video">
+            <div style="padding:56.25% 0 0 0;position:relative;">
+              <iframe
+                src="{@xlink:href}"
+                style="position:absolute;top:0;left:0;width:100%;height:100%;"
+                frameborder="0" allow="autoplay; fullscreen; picture-in-picture"
+                allowfullscreen="yes"
+              ></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+          <xsl:apply-templates/>
+    </xsl:template>
+
     <xsl:template match="media" mode="testing">
         <xsl:choose>
             <xsl:when test="@mimetype != 'video'">
@@ -3336,6 +3354,13 @@
             <!-- Handle Video Media-->
             <xsl:when test="@mimetype = 'video'">
               <xsl:choose>
+                <!-- Embed MediaCMS (Janeway hosted) -->
+                <xsl:when test="starts-with(./@xlink:href, 'https://video.janeway.systems/')">
+                  <div class="media" data-doi="{$data-doi}">
+                    <xsl:apply-templates select="." mode="mediacms"/>
+                  </div>
+                </xsl:when>
+
                 <!-- Embed Vimeo -->
                 <xsl:when test="contains(./@xlink:href, 'player.vimeo.com')">
                   <div class="media" data-doi="{$data-doi}">
