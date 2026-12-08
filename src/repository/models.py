@@ -12,7 +12,6 @@ import warnings
 import csv
 
 from django.core.exceptions import ValidationError
-from django.core.exceptions import ValidationError
 from django.db import connection, DEFAULT_DB_ALIAS, models
 from django.db.models import Q, Max, Subquery, OuterRef
 from django.db.models.query import RawQuerySet
