@@ -133,8 +133,12 @@ RESERVED_URL_PREFIXES = frozenset(
 )
 
 
+def _normalise(value):
+    return (value or "").strip().lower()
+
+
 def is_reserved(value):
-    return bool(value) and value.strip().lower() in RESERVED_URL_PREFIXES
+    return bool(value) and _normalise(value) in RESERVED_URL_PREFIXES
 
 
 def validate_code(value, kind, max_length, exclude_pk=None):
@@ -175,8 +179,10 @@ def validate_code(value, kind, max_length, exclude_pk=None):
 
 def _held_by(value, journal_codes, repository_codes):
     """Returns "journal" or "repository" — whichever set already holds
-    `value` — or None if it's in neither.
+    `value` (case-insensitively) — or None if it's in neither.
+    The sets are expected to be normalised, as _existing_codes() returns them.
     """
+    value = _normalise(value)
     if value in journal_codes:
         return "journal"
     if value in repository_codes:
@@ -186,8 +192,8 @@ def _held_by(value, journal_codes, repository_codes):
 
 def _existing_codes(kind, exclude_pk):
     """(journal_codes, repository_codes) — every Journal.code and every
-    Repository.short_name currently in use, as two sets. Fetched once per
-    validate_code() call and reused.
+    Repository.short_name currently in use, normalised to lowercase, as two
+    sets. Fetched once per validate_code() call and reused.
     """
     # Deferred imports: core.validators must not import journal/repository
     # models at module load time (those apps import core.validators).
@@ -203,8 +209,11 @@ def _existing_codes(kind, exclude_pk):
             repository_qs = repository_qs.exclude(pk=exclude_pk)
 
     return (
-        set(journal_qs.values_list("code", flat=True)),
-        set(repository_qs.values_list("short_name", flat=True)),
+        {_normalise(code) for code in journal_qs.values_list("code", flat=True)},
+        {
+            _normalise(code)
+            for code in repository_qs.values_list("short_name", flat=True)
+        },
     )
 
 
@@ -214,7 +223,7 @@ def _find_available_code(value, kind, max_length, taken):
     Returns None (never raises) if no available candidate can be found (highly unlikely edgecase)
     """
     letter = "j" if kind == "journal" else "r"
-    base = (value or "").strip().lower()
+    base = _normalise(value)
 
     def available(candidate):
         candidate = candidate[:max_length]

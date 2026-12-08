@@ -156,6 +156,10 @@ class HeldByTests(TestCase):
         result = validators._held_by("code", {"other"}, {"another"})
         self.assertIsNone(result)
 
+    def test_matches_case_insensitively(self):
+        result = validators._held_by("CODE", {"code"}, set())
+        self.assertEqual(result, "journal")
+
 
 class CodeErrorMessageTests(TestCase):
     def test_reserved_message_omits_suggestion_clause_when_none_available(self):
@@ -236,6 +240,25 @@ class ValidateCodeTests(TestCase):
             validators.validate_code("jtaken", kind="repository", max_length=15)
         self.assertEqual(context.exception.code, "journal")
         self.assertIn("already in use by a journal", str(context.exception))
+
+    def test_conflict_detected_when_new_code_differs_only_in_case(self):
+        make_test_journal(code="existing", domain="existing.example.org")
+        with self.assertRaises(ValidationError) as context:
+            validators.validate_code("EXISTING", kind="journal", max_length=40)
+        self.assertEqual(context.exception.code, "journal")
+
+    def test_conflict_detected_when_existing_code_differs_only_in_case(self):
+        make_test_journal(code="MixedCase", domain="mixed.example.org")
+        with self.assertRaises(ValidationError) as context:
+            validators.validate_code("mixedcase", kind="repository", max_length=15)
+        self.assertEqual(context.exception.code, "journal")
+
+    def test_suggestion_avoids_codes_taken_in_another_case(self):
+        make_test_journal(code="JEXISTING", domain="jexisting.example.org")
+        make_test_journal(code="existing", domain="existing.example.org")
+        with self.assertRaises(ValidationError) as context:
+            validators.validate_code("existing", kind="journal", max_length=40)
+        self.assertNotIn("Try 'jexisting'", str(context.exception))
 
     def test_exclude_pk_lets_instance_keep_its_own_code(self):
         journal = make_test_journal(code="ownedcode", domain="owned.example.org")
