@@ -1,7 +1,7 @@
-    {% if preprint.date_published %}<meta name="DC.Date.created" scheme="ISO8601" content="{{ preprint.date_published }}"/>{% endif %}
-    {% if preprint.date_submitted %}<meta name="DC.Date.dateSubmitted" scheme="ISO8601" content="{{ preprint.date_submitted }}"/>{% endif %}
-    {% if preprint.date_published %}<meta name="DC.Date.issued" scheme="ISO8601" content="{{ preprint.date_published }}"/>{% endif %}
-    {% if preprint.current_version %}<meta name="DC.Date.modified" scheme="ISO8601" content="{{ version.date_time }}"/>{% endif %}
+    {% if preprint.date_published %}<meta name="DC.Date.created" scheme="ISO8601" content="{{ preprint.date_published.isoformat }}"/>{% endif %}
+    {% if preprint.date_submitted %}<meta name="DC.Date.dateSubmitted" scheme="ISO8601" content="{{ preprint.date_submitted.isoformat }}"/>{% endif %}
+    {% if preprint.date_published %}<meta name="DC.Date.issued" scheme="ISO8601" content="{{ preprint.date_published.isoformat }}"/>{% endif %}
+    {% if preprint.current_version %}<meta name="DC.Date.modified" scheme="ISO8601" content="{{ version.date_time.isoformat }}"/>{% endif %}
     <meta name="DC.Description" xml:lang="en" content="{{ version.display_abstract|striptags }}"/>
     {% if version.file_type == 'pdf' %}<meta name="DC.Format" scheme="IMT" content="pdf"/>{% elif version.file_type == 'html' %}<meta name="DC.Format" scheme="IMT" content="html"/>{% endif %}
     <meta name="DC.Source.URI" content="{% journal_url 'website_index' %}"/>
