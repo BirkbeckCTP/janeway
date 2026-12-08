@@ -2,12 +2,12 @@ import re
 
 import mock
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.core.exceptions import ValidationError
-from django.urls import get_resolver
+from django.urls import URLResolver, get_resolver
 
-from core import include_urls as core_include_urls
 from core import models, validators
 from journal.tests.utils import make_test_journal
 from utils.testing import helpers
@@ -18,14 +18,27 @@ TOP_LEVEL_PREFIX_RE = re.compile(r"^\^?/?([A-Za-z0-9_.\-]+)")
 
 
 def _collect_top_level_prefixes(url_patterns):
-    # press-level routes only.
+    # Press-level routes only. Descends into include()s mounted at an empty
+    # prefix (e.g. journal_urls), whose own prefixes are then top-level too.
     prefixes = set()
     for pattern in url_patterns:
         raw_pattern = str(pattern.pattern)
         match = TOP_LEVEL_PREFIX_RE.match(raw_pattern)
         if match:
             prefixes.add(match.group(1))
+        elif isinstance(pattern, URLResolver) and raw_pattern in ("", "^"):
+            prefixes |= _collect_top_level_prefixes(pattern.url_patterns)
     return prefixes
+
+
+def _settings_url_prefixes():
+    # Served outside the URL conf (e.g. by the web server), so not
+    # discoverable via the resolver.
+    return {
+        url.strip("/").split("/")[0]
+        for url in (settings.STATIC_URL, settings.MEDIA_URL)
+        if url and url.startswith("/")
+    }
 
 
 class TestValidators(TestCase):
@@ -82,11 +95,14 @@ class TestValidators(TestCase):
 
 class ReservedUrlPrefixesTests(TestCase):
     def test_static_list_covers_live_top_level_url_prefixes(self):
-        live_prefixes = _collect_top_level_prefixes(
-            get_resolver().url_patterns
-        ) | _collect_top_level_prefixes(core_include_urls.urlpatterns)
-        # Canary: guards against this test silently checking nothing again.
+        live_prefixes = (
+            _collect_top_level_prefixes(get_resolver().url_patterns)
+            | _settings_url_prefixes()
+        )
+        # Canaries: guard against this test silently checking nothing again,
+        # including routes from includes mounted at an empty prefix.
         self.assertIn("cms", live_prefixes)
+        self.assertIn("search", live_prefixes)
         missing = live_prefixes - validators.RESERVED_URL_PREFIXES
         self.assertEqual(
             missing,
