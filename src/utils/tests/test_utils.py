@@ -30,7 +30,7 @@ from django.template.loader import render_to_string
 from django.urls.base import clear_script_prefix
 from django.urls import reverse
 
-import mock
+from unittest import mock
 from utils import (
     merge_settings,
     models,

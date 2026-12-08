@@ -538,7 +538,7 @@ class PageLanguageTests(TestCase):
             reverse("website_index"),
             {"theme": "OLH"},
             SERVER_NAME=self.press.domain,
-            HTTP_ACCEPT_LANGUAGE="fr",
+            headers={"accept-language": "fr"},
         )
         self.assertContains(response, '<html class="no-js" lang="fr">')
 

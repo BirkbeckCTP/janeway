@@ -96,7 +96,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "foundationform",
     "materializecssform",
-    "captcha",
+    "django_recaptcha",
     "simplemathcaptcha",
     "simple_history",
     "hijack",
@@ -108,6 +108,10 @@ INSTALLED_APPS = [
 
 INSTALLED_APPS += plugin_installed_apps.load_plugin_apps(BASE_DIR)
 INSTALLED_APPS += plugin_installed_apps.load_homepage_element_apps(BASE_DIR)
+
+if IN_TEST_RUNNER:
+    # core.urls includes debug_toolbar.urls under the test runner
+    INSTALLED_APPS += ["debug_toolbar"]
 
 MIDDLEWARE = (
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -269,7 +273,6 @@ MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 MEDIA_URL = "/media/"
 
 USE_I18N = True
-USE_L10N = False
 USE_TZ = True
 
 
@@ -382,7 +385,10 @@ SUMMERNOTE_CONFIG = {
 
 # 1.9 appears confused about where null and blank are required for many to
 # many fields, so we're hiding these warning from the console
-SILENCED_SYSTEM_CHECKS = ("fields.W340",)
+SILENCED_SYSTEM_CHECKS = (
+    "fields.W340",
+    "debug_toolbar.W001",
+)
 
 LOGGING = {
     "version": 1,
@@ -565,6 +571,9 @@ if IN_TEST_RUNNER and "--keepdb" not in COMMAND:
 
         def __len__(self):
             return 1
+
+        def setdefault(self, key, default=None):
+            return self[key]
 
     logging.info("Skipping migrations")
     logging.disable(logging.CRITICAL)

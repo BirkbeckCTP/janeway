@@ -4,7 +4,7 @@ __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
 from urllib.parse import urlparse
-import mock
+from unittest import mock
 
 from datetime import timedelta
 from django.core.cache import cache

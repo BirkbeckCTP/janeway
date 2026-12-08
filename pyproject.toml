@@ -6,19 +6,19 @@ build-backend = "setuptools.build_meta"
 name = "Janeway"
 version = "1.8.2"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
-    "Django>=4.2",
+    "Django>=5.2",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "ruff",
+    "ruff==0.15.22",
 ]
 
 [tool.ruff]
 line-length = 88 # Matches ruff and black formatting
-target-version = "py39"
+target-version = "py311"
 include = ["src/**/*.py"]
 exclude = [
     "src/__pycache__",
@@ -26,19 +26,18 @@ exclude = [
     "src/media",
     "src/files",
     "src/plugins",
-    "src/dynamicsites",
     "src/ebooklib",
     "src/foundationform",
     "src/transform/cassius",
 ]
 [tool.tox]
-env_list = ["py39", "py310", "py311", "py312"]
+env_list = ["py311", "py312", "py313", "py314"]
 [tool.tox.testenv]
 commands = [
     "python src/manage.py test"
 ]
 [tool.tox.testenv.deps]
-list = ["Django==4.2", "file:requirements.txt"]
+list = ["Django==5.2.17", "file:requirements.txt"]
 
 [tool.ruff.format]
 quote-style = "double"

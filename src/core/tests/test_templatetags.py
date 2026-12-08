@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from mock import patch
+from unittest.mock import patch
 import pytz
 from django.utils import timezone
 from django.test import TestCase, override_settings

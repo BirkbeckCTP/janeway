@@ -4,14 +4,15 @@ __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
 
+from django.urls import path
 from django.urls import re_path
 
 from repository import author_views, views
 
 urlpatterns = [
-    re_path(r"^dashboard/$", views.repository_dashboard, name="repository_dashboard"),
-    re_path(
-        r"^dashboard/(?P<preprint_id>\d+)/$",
+    path("dashboard/", views.repository_dashboard, name="repository_dashboard"),
+    path(
+        "dashboard/<int:preprint_id>/",
         views.repository_author_article,
         name="repository_author_article",
     ),
@@ -20,118 +21,116 @@ urlpatterns = [
         author_views.repository_submit_update,
         name="repository_submit_update",
     ),
-    re_path(
-        r"^dashboard/(?P<preprint_id>\d+)/update/(?P<update_id>\d+)/$",
+    path(
+        "dashboard/<int:preprint_id>/update/<int:update_id>/",
         author_views.repository_update_draft,
         name="repository_update_draft",
     ),
-    re_path(r"^about/$", views.repository_about, name="repository_about"),
-    re_path(r"^search/$", views.repository_search, name="repository_search"),
+    path("about/", views.repository_about, name="repository_about"),
+    path("search/", views.repository_search, name="repository_search"),
     re_path(
         r"^search/(?P<search_term>.*)/$",
         views.repository_search,
         name="repository_search_with_term",
     ),
-    re_path(
-        r"^view/(?P<preprint_id>\d+)/$",
+    path(
+        "view/<int:preprint_id>/",
         views.repository_preprint,
         name="repository_preprint",
     ),
-    re_path(
-        r"^view/(?P<preprint_id>\d+)/version/(?P<version>\d+)/$",
+    path(
+        "view/<int:preprint_id>/version/<int:version>/",
         views.repository_preprint,
         name="repository_preprint_version",
     ),
-    re_path(
-        r"^view/(?P<preprint_id>\d+)/pdf/$", views.repository_pdf, name="repository_pdf"
-    ),
-    re_path(
-        r"^object/(?P<preprint_id>\d+)/download/(?P<file_id>\d+)/$",
+    path("view/<int:preprint_id>/pdf/", views.repository_pdf, name="repository_pdf"),
+    path(
+        "object/<int:preprint_id>/download/<int:file_id>/",
         views.repository_file_download,
         name="repository_file_download",
     ),
-    re_path(r"^list/$", views.repository_list, name="repository_list"),
-    re_path(
-        r"^list/subjects/$",
+    path("list/", views.repository_list, name="repository_list"),
+    path(
+        "list/subjects/",
         views.repository_subject_list,
         name="repository_subject_list",
     ),
-    re_path(
-        r"^list/(?P<subject_id>\d+)/$",
+    path(
+        "list/<int:subject_id>/",
         views.redirect_old_subject,
         name="repository_list_subject",
     ),
-    re_path(r"^editors/$", views.preprints_editors, name="preprints_editors"),
-    re_path(r"^submit/start/$", views.repository_submit, name="repository_submit"),
-    re_path(r"^submit/info/$", views.repository_info, name="repository_info"),
-    re_path(
-        r"^submit/(?P<preprint_id>\d+)/$",
+    path("editors/", views.preprints_editors, name="preprints_editors"),
+    path("submit/start/", views.repository_submit, name="repository_submit"),
+    path("submit/info/", views.repository_info, name="repository_info"),
+    path(
+        "submit/<int:preprint_id>/",
         views.repository_info,
         name="repository_submit_with_id",
     ),
-    re_path(
-        r"^submit/(?P<preprint_id>\d+)/authors/$",
+    path(
+        "submit/<int:preprint_id>/authors/",
         author_views.repository_authors,
         name="repository_authors",
     ),
-    re_path(
-        r"^submit/(?P<preprint_id>\d+)/files/$",
+    path(
+        "submit/<int:preprint_id>/files/",
         views.repository_files,
         name="repository_files",
     ),
-    re_path(
-        r"^submit/(?P<preprint_id>\d+)/review/$",
+    path(
+        "submit/<int:preprint_id>/review/",
         views.repository_review,
         name="repository_review",
     ),
-    re_path(r"^manager/$", views.preprints_manager, name="preprints_manager"),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/$",
+    path("manager/", views.preprints_manager, name="preprints_manager"),
+    path(
+        "manager/<int:preprint_id>/",
         views.repository_manager_article,
         name="repository_manager_article",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/edit/metadata/$",
+    path(
+        "manager/<int:preprint_id>/edit/metadata/",
         views.repository_edit_metadata,
         name="repository_edit_metadata",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/authors/$",
+    path(
+        "manager/<int:preprint_id>/authors/",
         author_views.repository_manager_authors,
         name="repository_manager_authors",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/edit/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/edit/",
         author_views.repository_edit_author,
         name="repository_edit_author",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/organization/search/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/organization/search/",
         author_views.RepositoryOrganizationListView.as_view(),
         name="repository_organization_search",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/organization_name/create/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/organization_name/create/",
         author_views.repository_organization_name_create,
         name="repository_organization_name_create",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/organization_name/(?P<organization_name_id>\d+)/update/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/organization_name/<int:organization_name_id>/update/",
         author_views.repository_organization_name_update,
         name="repository_organization_name_update",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/organization/(?P<organization_id>\d+)/affiliation/create/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/organization/<int:organization_id>/affiliation/create/",
         author_views.repository_affiliation_create,
         name="repository_affiliation_create",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/affiliation/(?P<affiliation_id>\d+)/update/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/affiliation/<int:affiliation_id>/update/",
         author_views.repository_affiliation_update,
         name="repository_affiliation_update",
     ),
-    re_path(
-        r"^preprint/(?P<preprint_id>\d+)/author/(?P<author_id>\d+)/affiliation/(?P<affiliation_id>\d+)/delete/$",
+    path(
+        "preprint/<int:preprint_id>/author/<int:author_id>/affiliation/<int:affiliation_id>/delete/",
         author_views.repository_affiliation_delete,
         name="repository_affiliation_delete",
     ),
@@ -140,54 +139,54 @@ urlpatterns = [
         author_views.repository_affiliation_update_from_orcid,
         name="repository_affiliation_update_from_orcid",
     ),
-    re_path(
-        r"^manager/submission-types/$",
+    path(
+        "manager/submission-types/",
         views.submission_type_list,
         name="submission_type_list",
     ),
-    re_path(
-        r"^manager/submission-types/create/$",
+    path(
+        "manager/submission-types/create/",
         views.edit_submission_type,
         name="create_submission_type",
     ),
-    re_path(
-        r"^manager/submission-types/(?P<pk>\d+)/edit/$",
+    path(
+        "manager/submission-types/<int:pk>/edit/",
         views.edit_submission_type,
         name="edit_submission_type",
     ),
-    re_path(
-        r"^manager/submission-types/(?P<pk>\d+)/delete/$",
+    path(
+        "manager/submission-types/<int:pk>/delete/",
         views.delete_submission_type,
         name="delete_submission_type",
     ),
     # Review
-    re_path(
-        r"^manager/reviewers/$",
+    path(
+        "manager/reviewers/",
         views.manage_reviewers,
         name="repository_manage_reviewers",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/review/$",
+    path(
+        "manager/<int:preprint_id>/review/",
         views.list_reviews,
         name="repository_list_reviews",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/review/new/$",
+    path(
+        "manager/<int:preprint_id>/review/new/",
         views.manage_review,
         name="repository_new_review",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/review/(?P<review_id>\d+)/detail/$",
+    path(
+        "manager/<int:preprint_id>/review/<int:review_id>/detail/",
         views.review_detail,
         name="repository_review_detail",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/review/(?P<review_id>\d+)/notify/$",
+    path(
+        "manager/<int:preprint_id>/review/<int:review_id>/notify/",
         views.notify_reviewer,
         name="repository_notify_reviewer",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/review/(?P<review_id>\d+)/edit_comment/$",
+    path(
+        "manager/<int:preprint_id>/review/<int:review_id>/edit_comment/",
         views.edit_review_comment,
         name="repository_edit_review_comment",
     ),
@@ -201,170 +200,166 @@ urlpatterns = [
         views.download_review_file,
         name="repository_download_review_file",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/download/(?P<file_id>\d+)/$",
+    path(
+        "manager/<int:preprint_id>/download/<int:file_id>/",
         views.repository_download_file,
         name="repository_download_file",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/notification/$",
+    path(
+        "manager/<int:preprint_id>/notification/",
         views.repository_notification,
         name="repository_notification",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/log/$",
+    path(
+        "manager/<int:preprint_id>/log/",
         views.repository_preprint_log,
         name="repository_preprint_log",
     ),
-    re_path(
-        r"^manager/comments/$",
+    path(
+        "manager/comments/",
         views.repository_manager_comment_list,
         name="repository_manager_comment_list",
     ),
-    re_path(
-        r"^manager/comments/(?P<preprint_id>\d+)/$",
+    path(
+        "manager/comments/<int:preprint_id>/",
         views.repository_manager_comment_list,
         name="repository_manager_comment_list_filtered",
     ),
-    re_path(
-        r"^manager/comments/reviewed/$",
+    path(
+        "manager/comments/reviewed/",
         views.repository_manager_comment_list,
         {"show_reviewed": True},
         name="repository_manager_comment_list_reviewed",
     ),
-    re_path(
-        r"^manager/comments/(?P<preprint_id>\d+)/reviewed/$",
+    path(
+        "manager/comments/<int:preprint_id>/reviewed/",
         views.repository_manager_comment_list,
         {"show_reviewed": True},
         name="repository_manager_comment_list_filtered_reviewed",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/supp_files/$",
+    path(
+        "manager/<int:preprint_id>/supp_files/",
         views.manage_supplementary_files,
         name="repository_manage_supplementary_files",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/supp_files/new/$",
+    path(
+        "manager/<int:preprint_id>/supp_files/new/",
         views.new_supplementary_file,
         name="repository_new_supplementary_files",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/supp_files/order/$",
+    path(
+        "manager/<int:preprint_id>/supp_files/order/",
         views.order_supplementary_files,
         name="repository_order_supplementary_files",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/supp_files/delete/$",
+    path(
+        "manager/<int:preprint_id>/supp_files/delete/",
         views.delete_supplementary_file,
         name="repository_delete_supplementary_files",
     ),
-    re_path(
-        r"^manager/licenses/$", views.repository_licenses, name="repository_licenses"
-    ),
-    re_path(
-        r"^manager/subjects/$", views.repository_subjects, name="repository_subjects"
-    ),
-    re_path(
-        r"^manager/subjects/delete/$",
+    path("manager/licenses/", views.repository_licenses, name="repository_licenses"),
+    path("manager/subjects/", views.repository_subjects, name="repository_subjects"),
+    path(
+        "manager/subjects/delete/",
         views.repository_delete_subject,
         name="repository_delete_subject",
     ),
-    re_path(
-        r"^manager/subjects/(?P<subject_id>\d+)/$",
+    path(
+        "manager/subjects/<int:subject_id>/",
         views.repository_subjects,
         name="repository_subjects_with_id",
     ),
-    re_path(
-        r"^manager/units/$",
+    path(
+        "manager/units/",
         views.repository_organisation_units,
         name="repository_organisation_units",
     ),
-    re_path(
-        r"^manager/units/delete/$",
+    path(
+        "manager/units/delete/",
         views.repository_delete_organisation_unit,
         name="repository_delete_organisation_unit",
     ),
-    re_path(
-        r"^manager/units/(?P<unit_id>\d+)/$",
+    path(
+        "manager/units/<int:unit_id>/",
         views.repository_organisation_units,
         name="repository_organisation_units_with_id",
     ),
-    re_path(
-        r"^manager/rejected/$",
+    path(
+        "manager/rejected/",
         views.repository_rejected_submissions,
         name="repository_rejected_submissions",
     ),
-    re_path(
-        r"^manager/orphans/$",
+    path(
+        "manager/orphans/",
         views.orphaned_preprints,
         name="preprints_orphaned_preprints",
     ),
-    re_path(r"^manager/versions/$", views.version_queue, name="version_queue"),
-    re_path(
-        r"^manager/moderators/$",
+    path("manager/versions/", views.version_queue, name="version_queue"),
+    path(
+        "manager/moderators/",
         views.repository_moderators,
         name="repository_moderators",
     ),
-    re_path(
-        r"^manager/versions/(?P<update_id>\d+)/detail/$",
+    path(
+        "manager/versions/<int:update_id>/detail/",
         views.version_detail,
         name="repository_version_detail",
     ),
-    re_path(r"^wizard/$", views.repository_wizard, name="repository_wizard"),
+    path("wizard/", views.repository_wizard, name="repository_wizard"),
     re_path(
         r"^wizard/repository/(?P<short_name>[-\w]+)/step/(?P<step>\d+)/$",
         views.repository_wizard,
         name="repository_wizard_with_id",
     ),
-    re_path(r"^manager/fields/$", views.repository_fields, name="repository_fields"),
-    re_path(
-        r"^manager/fields/delete/$",
+    path("manager/fields/", views.repository_fields, name="repository_fields"),
+    path(
+        "manager/fields/delete/",
         views.repository_delete_field,
         name="repository_delete_field",
     ),
-    re_path(
-        r"^manager/fields/order/$",
+    path(
+        "manager/fields/order/",
         views.repository_order_fields,
         name="repository_order_fields",
     ),
-    re_path(
-        r"^manager/fields/(?P<field_id>\d+)/$",
+    path(
+        "manager/fields/<int:field_id>/",
         views.repository_fields,
         name="repository_fields_with_id",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/send_to_journal/$",
+    path(
+        "manager/<int:preprint_id>/send_to_journal/",
         views.send_preprint_to_journal,
         name="repository_send_to_a_journal",
     ),
-    re_path(
-        r"^manager/(?P<preprint_id>\d+)/send_to_journal/(?P<journal_id>\d+)/$",
+    path(
+        "manager/<int:preprint_id>/send_to_journal/<int:journal_id>/",
         views.send_preprint_to_journal,
         name="repository_send_to_journal",
     ),
-    re_path(
-        r"^manager/recommendations/$",
+    path(
+        "manager/recommendations/",
         views.list_review_recommendations,
         name="repository_list_review_recommendations",
     ),
-    re_path(
-        r"^manager/recommendations/create/$",
+    path(
+        "manager/recommendations/create/",
         views.manage_review_recommendation,
         name="repository_create_review_recommendation",
     ),
-    re_path(
-        r"^manager/recommendations/(?P<recommendation_id>\d+)/edit/$",
+    path(
+        "manager/recommendations/<int:recommendation_id>/edit/",
         views.manage_review_recommendation,
         name="repository_edit_review_recommendation",
     ),
     # Popup email
-    re_path(
-        r"^email/user/(?P<user_id>\d+)/preprint/(?P<preprint_id>\d+)/$",
+    path(
+        "email/user/<int:user_id>/preprint/<int:preprint_id>/",
         views.send_user_email,
         name="send_user_email_preprint",
     ),
-    re_path(
-        r"^hierarchy/$",
+    path(
+        "hierarchy/",
         views.rou_hierarchy_view,
         name="rou_hierarchy",
     ),

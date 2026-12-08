@@ -381,7 +381,7 @@ class TestTopicViews(TopicTestMixin, TestCase):
             reverse("manage_sort_issue_topics", kwargs={"issue_id": self.issue.pk}),
             {"move": self.topic_y.pk, "before": self.topic_x.pk},
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(
@@ -399,7 +399,7 @@ class TestTopicViews(TopicTestMixin, TestCase):
             reverse("manage_sort_issue_sections", kwargs={"issue_id": self.issue.pk}),
             {"move": self.section_a.pk, "after": self.section_b.pk},
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -424,7 +424,7 @@ class TestTopicViews(TopicTestMixin, TestCase):
                     ),
                     data,
                     SERVER_NAME=self.server_name,
-                    HTTP_HX_REQUEST="true",
+                    headers={"hx-request": "true"},
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(models.TopicOrdering.objects.exists())
@@ -460,7 +460,7 @@ class TestTopicViews(TopicTestMixin, TestCase):
             ),
             data,
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
 
     def test_move_articles_to_another_topic(self):
@@ -539,7 +539,7 @@ class TestIssueTocArticleEdit(TopicTestMixin, TestCase):
         response = self.client.get(
             self.edit_url(self.a_x),
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(
@@ -556,7 +556,7 @@ class TestIssueTocArticleEdit(TopicTestMixin, TestCase):
                 kwargs={"issue_id": self.issue.pk, "article_id": self.a_x.pk},
             ),
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(
@@ -568,7 +568,7 @@ class TestIssueTocArticleEdit(TopicTestMixin, TestCase):
             self.edit_url(self.a_x),
             {"section": self.section_b.pk, "topic": ""},
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(
@@ -599,7 +599,7 @@ class TestIssueTocArticleEdit(TopicTestMixin, TestCase):
             self.edit_url(self.a_x),
             {"section": other_section.pk, "topic": self.topic_y.pk},
             SERVER_NAME=self.server_name,
-            HTTP_HX_REQUEST="true",
+            headers={"hx-request": "true"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["HX-Retarget"], "#articles-{}".format(self.a_x.pk))

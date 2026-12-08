@@ -3,6 +3,7 @@ __author__ = "Martin Paul Eve, Andy Byers & Mauro Sanchez"
 __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
+from django.urls import path
 from django.urls import re_path
 from discussion import views, partial_views
 
@@ -22,8 +23,8 @@ urlpatterns = [
         views.threads,
         name="discussion_thread",
     ),
-    re_path(
-        r"^thread/(?P<thread_id>\d+)/post/new/$",
+    path(
+        "thread/<int:thread_id>/post/new/",
         partial_views.add_post,
         name="discussion_add_post",
     ),
@@ -47,33 +48,33 @@ urlpatterns = [
         partial_views.create_thread,
         name="discussion_create_thread",
     ),
-    re_path(
-        r"^thread/(?P<thread_id>\d+)/post/(?P<post_id>\d+)/edit/$",
+    path(
+        "thread/<int:thread_id>/post/<int:post_id>/edit/",
         partial_views.edit_post,
         name="discussion_edit_post",
     ),
-    re_path(
-        r"^thread/(?P<thread_id>\d+)/edit-subject/$",
+    path(
+        "thread/<int:thread_id>/edit-subject/",
         partial_views.edit_subject,
         name="discussion_edit_subject",
     ),
-    re_path(
-        r"^thread/(?P<thread_id>\d+)/file/(?P<file_id>\d+)/$",
+    path(
+        "thread/<int:thread_id>/file/<int:file_id>/",
         partial_views.serve_discussion_file,
         name="discussion_serve_file",
     ),
-    re_path(
-        r"^threads/(?P<thread_id>\d+)/invite/search/$",
+    path(
+        "threads/<int:thread_id>/invite/search/",
         partial_views.ThreadInviteUserListView.as_view(),
         name="discussion_invite_search",
     ),
-    re_path(
-        r"^threads/(?P<thread_id>\d+)/invite/add/$",
+    path(
+        "threads/<int:thread_id>/invite/add/",
         partial_views.add_participant,
         name="discussion_add_participant",
     ),
-    re_path(
-        r"^threads/(?P<thread_id>\d+)/invite/remove/$",
+    path(
+        "threads/<int:thread_id>/invite/remove/",
         partial_views.remove_participant,
         name="discussion_remove_participant",
     ),
