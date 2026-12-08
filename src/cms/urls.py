@@ -5,7 +5,6 @@ __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
 
 from django.urls import path
-from django.urls import re_path
 
 from cms import views
 
@@ -14,7 +13,6 @@ urlpatterns = [
     path("", views.index, name="cms_index"),
     path("page/new/", views.page_manage, name="cms_page_new"),
     path("page/<int:page_id>/", views.page_manage, name="cms_page_edit"),
-    re_path(r"^(?P<page_name>w+?)$", views.view_page, name="cms_page"),
     path("nav/", views.nav, name="cms_nav"),
     path("nav/<int:nav_id>/", views.nav, name="cms_nav_edit"),
     path("submission_items/", views.submission_items, name="cms_submission_items"),
