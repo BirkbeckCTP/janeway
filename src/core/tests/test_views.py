@@ -5,10 +5,9 @@ __maintainer__ = "Open Library of Humanities"
 
 import datetime
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
-from mock import Mock, patch
 from uuid import uuid4
 from django.core.cache import cache as django_cache
 from django.contrib.contenttypes.models import ContentType
