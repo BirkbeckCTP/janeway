@@ -21,7 +21,11 @@
             hx-swap="outerHTML"
             title="{% trans 'Change the section and topic of this article' %}"
         ><i class="fa fa-edit" aria-hidden="true"></i> {% trans "Edit" %}</button>
-        <a href="{% url 'manage_issues_event' issue.pk 'remove' %}?article={{ article.pk }}"><i
-                class="fa fa-chain-broken">&nbsp;</i>Remove</a>
+        <form method="POST" action="{% url 'manage_issues_event' issue.pk 'remove' %}">
+            {% csrf_token %}
+            <button type="submit" name="article" value="{{ article.pk }}" class="tiny button">
+                <i class="fa fa-chain-broken" aria-hidden="true">&nbsp;</i>{% trans "Remove" %}
+            </button>
+        </form>
     </td>
 </tr>

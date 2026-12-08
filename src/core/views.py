@@ -24,7 +24,7 @@ from django.http import HttpResponse, JsonResponse, QueryDict
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.sessions.models import Session
 from django.core.validators import validate_email
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
 from django.conf import settings as django_settings
 from django.views.decorators.http import require_POST
@@ -40,11 +40,13 @@ from django.views import generic
 
 from core import models, forms, logic, workflow, files, models as core_models
 from core.model_utils import NotImplementedField, SafePaginator, search_model_admin
+from security import logic as security_logic
 from security.decorators import (
     editor_user_required,
     article_author_required,
     has_journal,
     any_editor_user_required,
+    deny_access,
     role_can_access,
     user_can_edit_setting,
 )
@@ -243,6 +245,18 @@ def user_login_orcid(request):
             )
             return redirect(request.site_type.auth_success_url(next_url=next_url))
 
+        except models.Account.MultipleObjectsReturned:
+            messages.add_message(
+                request,
+                messages.WARNING,
+                _(
+                    "More than one account is linked to this ORCID. "
+                    "Please log in with your email address and password, "
+                    "or contact us for help."
+                ),
+            )
+            return redirect(logic.reverse_with_next("core_login", next_url))
+
         except models.Account.DoesNotExist:
             # Lookup ORCID email addresses
             orcid_details = orcid.get_orcid_record_details(orcid_id)
@@ -412,12 +426,14 @@ def register(request, orcid_token=None):
     next_url = request.GET.get("next", "")
 
     if orcid_token:
-        token_obj = get_object_or_404(models.OrcidToken, token=orcid_token)
+        token_obj = get_object_or_404(
+            models.OrcidToken,
+            token=orcid_token,
+            expiry__gt=timezone.now(),
+        )
         orcid_details = orcid.get_orcid_record_details(token_obj.orcid)
         # we use the full orcid uri for display
         context["orcid"] = orcid_details["uri"]
-        # but we save only the orcid (not uri) in the db
-        initial["orcid"] = orcid_details["orcid"]
         initial["first_name"] = orcid_details.get("first_name", "")
         initial["last_name"] = orcid_details.get("last_name", "")
         if orcid_details.get("emails"):
@@ -443,6 +459,9 @@ def register(request, orcid_token=None):
         if form.is_valid():
             if token_obj:
                 new_user = form.save()
+                # Only the verified token sets the ORCID, never the POST data.
+                new_user.orcid = token_obj.orcid
+                new_user.save()
                 if new_user.orcid:
                     orcid_details = orcid.get_orcid_record_details(token_obj.orcid)
                     orcid_affils = orcid_details.get("affiliations", [])
@@ -1325,18 +1344,25 @@ def edit_plugin_settings_groups(
     :return: HttpResponse object
     """
     if journal != "0":
-        journal = journal_models.Journal.objects.get(fk=int(journal))
-    else:
+        if not request.journal or int(journal) != request.journal.pk:
+            raise Http404
+        journal = request.journal
+    elif request.user.is_staff:
         journal = None
+    else:
+        raise Http404
 
     from utils import models as utils_models
 
-    plugin = utils_models.Plugin.objects.get(name=plugin)
+    plugin = get_object_or_404(utils_models.Plugin, name=plugin)
 
     module_name = "{0}.{1}.plugin_settings".format("plugins", plugin.name)
     plugin_settings = import_module(module_name)
     manager_url = getattr(plugin_settings, "MANAGER_URL", "")
-    settings = getattr(plugin_settings, setting_group_name, "")()
+    # Plugins must list the functions this view may call.
+    if setting_group_name not in getattr(plugin_settings, "SETTINGS_GROUPS", ()):
+        raise Http404
+    settings = getattr(plugin_settings, setting_group_name)()
 
     if not settings:
         raise Http404
@@ -1444,6 +1470,7 @@ def role(request, slug):
     return render(request, template, context)
 
 
+@require_POST
 @editor_user_required
 def role_action(request, slug, user_id, action):
     """
@@ -1456,6 +1483,9 @@ def role_action(request, slug, user_id, action):
     """
     user = get_object_or_404(models.Account, pk=user_id)
     role_obj = get_object_or_404(models.Role, slug=slug)
+
+    if not security_logic.can_grant_role(request.user, slug, request.journal):
+        raise PermissionDenied
 
     if action == "add":
         user.add_account_role(role_slug=slug, journal=request.journal)
@@ -1512,7 +1542,11 @@ def add_user(request):
             if request.journal:
                 new_user.add_account_role("author", request.journal)
 
-            if role and request.journal:
+            if (
+                role
+                and request.journal
+                and security_logic.can_grant_role(request.user, role, request.journal)
+            ):
                 new_user.add_account_role(role, request.journal)
 
             form = forms.EditAccountForm(request.POST, request.FILES, instance=new_user)
@@ -1557,7 +1591,17 @@ def user_edit(request, user_id):
     :param user_id: Account object PK
     :return: HttpResponse object
     """
-    user = models.Account.objects.get(pk=user_id)
+    user = get_object_or_404(models.Account, pk=user_id)
+    if not security_logic.check_hierarchy(request.user, user, request.journal):
+        deny_access(request, "You cannot edit this account.")
+    if not request.user.is_staff and not (
+        request.journal
+        and models.AccountRole.objects.filter(
+            user=user,
+            journal=request.journal,
+        ).exists()
+    ):
+        deny_access(request, "You cannot edit this account.")
     form = forms.EditAccountForm(instance=user)
     registration_form = forms.AdminUserForm(instance=user, request=request)
     next_url = request.GET.get("next", "")
@@ -1643,11 +1687,28 @@ def user_history(request, user_id):
     """
 
     user = get_object_or_404(models.Account, pk=user_id)
-    content_type = ContentType.objects.get_for_model(user)
-    log_entries = util_models.LogEntry.objects.filter(
-        content_type=content_type,
-        object_id=user.pk,
-        is_email=True,
+    # Leave out emails about another journal or its articles.
+    article_type = ContentType.objects.get_for_model(submission_models.Article)
+    journal_type = ContentType.objects.get_for_model(journal_models.Journal)
+    log_entries = (
+        util_models.LogEntry.objects.filter(
+            is_email=True,
+            addressee__email__iexact=user.email,
+        )
+        .filter(
+            Q(
+                content_type=article_type,
+                object_id__in=submission_models.Article.objects.filter(
+                    journal=request.journal,
+                ).values("pk"),
+            )
+            | Q(
+                content_type=journal_type,
+                object_id=getattr(request.journal, "pk", None),
+            )
+            | ~Q(content_type__in=[article_type, journal_type])
+        )
+        .distinct()
     )
 
     template = "core/manager/users/history.html"
@@ -2212,7 +2273,9 @@ def add_member_to_group(request, group_id, user_id=None):
 
     if "delete" in request.POST:
         delete_id = request.POST.get("delete")
-        membership = get_object_or_404(models.EditorialGroupMember, pk=delete_id)
+        membership = get_object_or_404(
+            models.EditorialGroupMember, pk=delete_id, group=group
+        )
         membership.delete()
         return redirect(
             reverse("core_editorial_member_to_group", kwargs={"group_id": group.pk})
@@ -2503,7 +2566,7 @@ def section_list(request):
 
     if request.POST and "delete" in request.POST:
         section_id = request.POST.get("delete")
-        section_to_delete = get_object_or_404(submission_models.Section, pk=section_id)
+        section_to_delete = get_object_or_404(section_objects, pk=section_id)
 
         if section_to_delete.article_count():
             messages.add_message(
@@ -3367,9 +3430,22 @@ class BaseUserList(GenericFacetedListView):
         return context
 
     def post(self, request, *args, **kwargs):
+        is_staff = request.user.is_staff
+        if not is_staff and not request.journal:
+            raise PermissionDenied
         if "remove_accountrole" in request.POST:
-            accountrole = core_models.AccountRole.objects.get(
-                pk=request.POST.get("remove_accountrole")
+            accountroles = core_models.AccountRole.objects.all()
+            if not is_staff:
+                accountroles = accountroles.filter(
+                    journal=request.journal,
+                ).exclude(
+                    role__slug__in=security_logic.roles_above(
+                        request.user, request.journal
+                    ),
+                )
+            accountrole = get_object_or_404(
+                accountroles,
+                pk=request.POST.get("remove_accountrole"),
             )
             message = (
                 f"{accountrole.role} role removed "
@@ -3379,6 +3455,14 @@ class BaseUserList(GenericFacetedListView):
             messages.success(request, message)
         elif "role" in request.POST:
             form = forms.AccountRoleForm(request.POST)
+            if not is_staff:
+                form.fields["journal"].queryset = journal_models.Journal.objects.filter(
+                    pk=request.journal.pk,
+                )
+                form.fields["role"].queryset = models.Role.objects.exclude(
+                    slug__in={"reader"}
+                    | security_logic.roles_above(request.user, request.journal),
+                )
             if form.is_valid():
                 accountrole = form.save()
                 message = (

@@ -29,7 +29,8 @@ from journal import (
     forms as journal_forms,
 )
 from press import models as press_models, forms, decorators
-from security.decorators import press_only
+from security import logic as security_logic
+from security.decorators import deny_access, press_only
 from submission import models as submission_models
 from utils import install, logger, setting_handler
 from utils.logic import get_janeway_version
@@ -399,8 +400,14 @@ def merge_users(request):
             messages.add_message(
                 request,
                 messages.ERROR,
-                "Can't find users with ids %d, %d" % (from_id, to_id),
+                "Can't find users with ids %s, %s" % (from_id, to_id),
             )
+            return redirect(reverse("merge_users"))
+        if not (
+            security_logic.check_hierarchy(request.user, from_acc)
+            and security_logic.check_hierarchy(request.user, to_acc)
+        ):
+            deny_access(request, "You cannot merge these accounts.")
         repository_logic.resolve_account_merge(from_acc, to_acc)
         merge_models(from_acc, to_acc)
         messages.add_message(

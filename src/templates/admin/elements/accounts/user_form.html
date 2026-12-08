@@ -14,7 +14,10 @@
 <div class="flex wrap column-gap-2">
   {% include "admin/elements/forms/field.html" with field=form.twitter %}
   {% include "admin/elements/forms/field.html" with field=form.facebook %}
-  {% include "admin/elements/forms/field.html" with field=form.orcid %}
+  <div>
+    <strong>{% trans "ORCID" %}</strong>
+    <p>{{ form.instance.orcid|default:_("No ORCID") }}</p>
+  </div>
   {% include "admin/elements/forms/field.html" with field=form.github %}
   {% include "admin/elements/forms/field.html" with field=form.linkedin %}
   {% include "admin/elements/forms/field.html" with field=form.website %}

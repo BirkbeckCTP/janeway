@@ -52,8 +52,12 @@
                                 <td>{{ assignment.average_score|default_if_none:'--' }}</td>
                             {% endif %}
                             <td><a class="tiny success button" href="{% url 'core_user_history' assignment.user.pk %}">View History</a></td>
-                            <td><a class="tiny alert button"
-                                               href="{% url 'core_manager_role_action' role.slug assignment.user.id 'remove' %}">Remove Role</a></td>
+                            <td>
+                              <form method="POST" action="{% url 'core_manager_role_action' role.slug assignment.user.id 'remove' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="tiny alert button">Remove Role</button>
+                              </form>
+                            </td>
                             <td>
                               <a
                                 href="{% url_with_return 'core_user_edit' assignment.user.pk %}"

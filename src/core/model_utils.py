@@ -17,7 +17,8 @@ from bleach import clean
 from django import forms
 from django.apps import apps
 from django.contrib import admin
-from django.contrib.auth.models import ContentType
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 from django.core.paginator import EmptyPage, Paginator
 from django.contrib.postgres.lookups import SearchLookup as PGSearchLookup
 from django.contrib.postgres.search import (
@@ -52,7 +53,7 @@ from django.utils.functional import cached_property
 from django.utils import translation, timezone
 from django.conf import settings
 from django.db.models.query import QuerySet
-from django.shortcuts import reverse
+from django.shortcuts import get_object_or_404, reverse
 
 from django_bleach.models import BleachField
 from django_bleach.forms import BleachField as BleachFormField
@@ -425,6 +426,51 @@ class LastModifiedModelManager(models.Manager):
     def get_queryset(self):
         # this is to use your custom queryset methods
         return LastModifiedModelQuerySet(self.model, using=self._db)
+
+
+class AbstractSiteChild:
+    """
+    Mixin for models that belong to a journal, repository or press.
+    SITE_LOOKUP_KEY is the path to the site ("journal", "article__journal")
+    or the name of a generic foreign key. Leave it as None when the model
+    has a field for each kind of site (journal, repository, press).
+    """
+
+    SITE_LOOKUP_KEY = None
+
+    @classmethod
+    def get_site_lookup(cls, site):
+        site_type = site._meta.model_name
+        key = cls.SITE_LOOKUP_KEY or site_type
+        field = None if "__" in key else cls._meta.get_field(key)
+        if isinstance(field, GenericForeignKey):
+            return {
+                field.ct_field: ContentType.objects.get_for_model(site),
+                field.fk_field: site.pk,
+            }
+        lookup = {key: site}
+        if cls.SITE_LOOKUP_KEY is None and site_type == "press":
+            # Journal and repository rows can have the press set too.
+            field_names = {f.name for f in cls._meta.get_fields()}
+            for child in ("journal", "repository"):
+                if child in field_names:
+                    lookup[f"{child}__isnull"] = True
+        return lookup
+
+
+def get_site_object_or_404(klass, site, **filters):
+    """
+    get_object_or_404 for objects that belong to a journal, repository or press.
+    :param klass: a model that inherits AbstractSiteChild, or one of its
+        managers or querysets
+    :param site: request.journal, request.repository, request.press or
+        request.site_type
+    :param filters: the lookup, as for get_object_or_404, e.g. pk=1
+    """
+    model = getattr(klass, "model", klass)
+    if not issubclass(model, AbstractSiteChild):
+        raise TypeError(f"{model.__name__} must inherit AbstractSiteChild.")
+    return get_object_or_404(klass, **model.get_site_lookup(site), **filters)
 
 
 class AbstractLastModifiedModel(models.Model):
