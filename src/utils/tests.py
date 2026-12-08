@@ -1749,3 +1749,16 @@ class InstallJournalCommandTests(TestCase):
                 base_url="testcli.example.org",
             )
         self.assertTrue(journal_models.Journal.objects.filter(code="clivalid").exists())
+
+
+class InstallJanewayCommandTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        # A press is needed for code validation to run at all
+        cls.press = helpers.create_press()
+
+    @mock.patch("utils.management.commands.install_janeway.call_command")
+    def test_reserved_code_with_defaults_raises_command_error(self, _call_command):
+        with self.assertRaises(CommandError):
+            call_command("install_janeway", use_defaults=True, journal_code="cms")
+        self.assertFalse(journal_models.Journal.objects.filter(code="cms").exists())
