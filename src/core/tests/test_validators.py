@@ -139,18 +139,27 @@ class FindAvailableCodeTests(TestCase):
         )
         self.assertEqual(suggestion, "fooj")
 
-    def test_falls_through_to_random_fallback_when_both_taken(self):
+    def test_falls_through_to_numbered_fallback_when_both_taken(self):
         suggestion = validators._find_available_code(
             "foo", kind="journal", max_length=40, taken={"jfoo", "fooj"}
         )
-        self.assertIsNotNone(suggestion)
-        self.assertEqual(len(suggestion), 4)
-        self.assertFalse(validators.is_reserved(suggestion))
-        self.assertNotIn(suggestion, {"jfoo", "fooj"})
+        self.assertEqual(suggestion, "foo2")
+
+    def test_numbered_fallback_skips_taken_numbers(self):
+        suggestion = validators._find_available_code(
+            "foo", kind="journal", max_length=40, taken={"jfoo", "fooj", "foo2"}
+        )
+        self.assertEqual(suggestion, "foo3")
+
+    def test_numbered_fallback_trims_base_to_fit_max_length(self):
+        suggestion = validators._find_available_code(
+            "abcdef", kind="repository", max_length=6, taken={"rabcde", "abcdef"}
+        )
+        self.assertEqual(suggestion, "abcde2")
 
     def test_returns_none_when_nothing_available(self):
-        # Every candidate this generates — prefixed, suffixed, and all 50
-        # random fallbacks — gets rejected by treating everything as
+        # Every candidate this generates — prefixed, suffixed, and all
+        # numbered fallbacks — gets rejected by treating everything as
         # reserved, without needing to predict what those candidates are.
         with mock.patch("core.validators.is_reserved", return_value=True):
             suggestion = validators._find_available_code(

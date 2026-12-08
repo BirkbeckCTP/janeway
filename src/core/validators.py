@@ -1,8 +1,6 @@
 import logging
 import mimetypes
 import os.path
-import random
-import string
 
 from django.core.exceptions import ValidationError
 from django.template import Template
@@ -259,15 +257,16 @@ def _find_available_code(value, kind, max_length, taken):
         if result:
             return result
 
-    # Fallback: a short, unrelated code
-    for _attempt in range(50):
-        candidate = "".join(random.choices(string.ascii_lowercase, k=4))
-        result = available(candidate)
+    # Fallback: number the code (cms2, cms3, ...), trimming the base so the
+    # number always fits within max_length
+    for number in range(2, 1000):
+        suffix = str(number)
+        result = available(base[: max_length - len(suffix)] + suffix)
         if result:
             return result
 
-    # 26**4 possibilities ~ practically unreachable. Log it for diagnosis, but the user
-    # never sees a failed-suggestion state; callers just omit the clause.
+    # Practically unreachable. Log it for diagnosis, but the user never sees a
+    # failed-suggestion state; callers just omit the clause.
     logger.warning(
         "Could not generate an available %s code suggestion for %r.",
         kind,
