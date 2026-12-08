@@ -92,3 +92,46 @@ class TestTableLabelTransform(SimpleTestCase):
             html.xpath('//span[@class="table-label"]/@id'),
             ["tab1-label"],
         )
+
+
+MEDIA_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
+  <body>
+    <fig>
+      <media mimetype="video" position="anchor" xlink:href="{href}"/>
+    </fig>
+  </body>
+</article>
+"""
+
+
+class TestMediaEmbedTransform(SimpleTestCase):
+    """Video media links from known hosts render as embedded iframes."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.transform = etree.XSLT(etree.parse(settings.BUILTIN_XSL_PATH))
+
+    def render(self, href):
+        jats = MEDIA_TEMPLATE.format(href=href)
+        return self.transform(etree.fromstring(jats.encode("utf-8")))
+
+    def test_mediacms_link_renders_responsive_iframe(self):
+        href = "https://video.janeway.systems/embed?m=Lq5P9v4oM"
+        html = self.render(href)
+        self.assertEqual(html.xpath("//iframe/@src"), [href])
+        self.assertEqual(html.xpath("//script"), [])
+
+    def test_youtube_link_renders_youtube_iframe(self):
+        href = "https://www.youtube.com/embed/abc123"
+        html = self.render(href)
+        iframe = html.xpath("//iframe")[0]
+        self.assertEqual(iframe.get("src"), href)
+        self.assertEqual(iframe.get("width"), "560")
+
+    def test_unknown_video_host_renders_plain_link(self):
+        href = "https://example.org/video.mp4"
+        html = self.render(href)
+        self.assertEqual(html.xpath("//iframe"), [])
+        self.assertEqual(html.xpath('//a[text()="Video URL"]/@href'), [href])
