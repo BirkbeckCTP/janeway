@@ -1725,6 +1725,12 @@ class DefaultSettingsIntegrityTests(TestCase):
 
 
 class InstallJournalCommandTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        # A press is needed for code validation to run at all
+        cls.press = helpers.create_press()
+        install.update_xsl_files(management_command=False)
+
     def test_reserved_code_via_option_raises_command_error(self):
         with self.assertRaises(CommandError):
             call_command(

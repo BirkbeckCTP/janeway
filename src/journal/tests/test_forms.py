@@ -3,6 +3,7 @@ from django.template import Context, Template
 from django.test import TestCase
 
 from journal.forms import JournalForm
+from utils.install import update_xsl_files
 from utils.testing import helpers
 
 
@@ -10,6 +11,7 @@ class JournalFormTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.press = helpers.create_press()
+        update_xsl_files()
 
     def test_reserved_code_rejected_with_message_and_suggestion(self):
         form = JournalForm(data={"code": "cms", "domain": ""})

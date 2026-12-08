@@ -8,6 +8,7 @@ from core.middleware import SiteSettingsMiddleware
 from journal import models
 from journal.tests.utils import make_test_journal
 from press.models import Press
+from utils.install import update_xsl_files
 from utils.testing import helpers
 
 
@@ -185,6 +186,7 @@ class TestJournalClean(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.press = helpers.create_press()
+        update_xsl_files()
 
     def test_journal_full_clean_rejects_reserved_code(self):
         journal = models.Journal(code="cms", domain="reserved.example.org")
