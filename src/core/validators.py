@@ -296,7 +296,14 @@ def _code_error_message(error_type, value, kind, suggestion):
             "the site's /%(value)s/ area). Please choose a different code."
         ) % {"value": value}
 
-    taken_by = ("another %s" if error_type == kind else "a %s") % error_type
+    # Whole phrases, so each can be translated as a unit
+    taken_by_phrases = {
+        ("journal", True): _("another journal"),
+        ("journal", False): _("a journal"),
+        ("repository", True): _("another repository"),
+        ("repository", False): _("a repository"),
+    }
+    taken_by = taken_by_phrases[(error_type, error_type == kind)]
     if suggestion:
         return _(
             "'%(value)s' is already in use by %(taken_by)s. Try "
