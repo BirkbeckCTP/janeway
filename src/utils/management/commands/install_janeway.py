@@ -1,11 +1,11 @@
 import os
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
 from django.db import transaction
 from django.utils import translation
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 
 from press import models as press_models
 from journal import models as journal_models
@@ -123,12 +123,21 @@ class Command(BaseCommand):
             update_settings()
             print("[okay]")
             journal = journal_models.Journal()
-            if use_defaults:
-                journal.code = options["journal_code"]
-                journal.domain = options["journal_domain"]
-            else:
-                journal.code = input("Journal #1 code: ")
-                journal.domain = input("Journal #1 domain (Optional): ")
+            while True:
+                if use_defaults:
+                    journal.code = options["journal_code"]
+                    journal.domain = options["journal_domain"]
+                else:
+                    journal.code = input("Journal #1 code: ")
+                    journal.domain = input("Journal #1 domain (Optional): ")
+                try:
+                    journal.full_clean()
+                    break
+                except ValidationError as error:
+                    message = "; ".join(error.messages)
+                    if use_defaults:
+                        raise CommandError(message)
+                    print(message)
             journal.save()
             print("Installing issue types fixtures... ", end="")
             update_issue_types(journal, management_command=False)
