@@ -160,9 +160,11 @@ def is_reserved(value):
 
 
 def validate_code(value, kind, max_length, exclude_pk=None):
-    # No Press configured at all (a standalone journal install) — reserved
-    # words and cross-model collisions both exist to protect a shared
-    # press-level URL namespace, so with no press there's nothing to check.
+    # Reserved words and cross-model collisions protect the press-level URL
+    # namespace. Without a Press no site is served (the site middleware
+    # redirects every request), so there's nothing to protect. This only
+    # arises when journals are created outside a running site, e.g. in
+    # tests or scripts.
     from press.models import Press
 
     if not Press.objects.exists():
