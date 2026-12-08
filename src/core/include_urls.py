@@ -122,7 +122,7 @@ urlpatterns = [
         name="press_contact",
     ),
     re_path(
-        "press/contact/recipient/(?P<contact_person_id>\d+)/?",
+        r"press/contact/recipient/(?P<contact_person_id>\d+)/?",
         press_views.contact,
         name="press_contact_with_recipient",
     ),
