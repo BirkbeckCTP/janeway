@@ -15,7 +15,6 @@ from unittest import expectedFailure
 import requests
 
 from bs4 import BeautifulSoup
-from orcid import PublicAPI
 
 from django.apps import apps
 from django.conf import settings
@@ -1543,7 +1542,22 @@ class TestORCiDRecord(TestCase):
     def test_revoke_token_network_error(self, _post_mock):
         self.assertFalse(revoke_token("token"))
 
-    @mock.patch.object(PublicAPI, "_get_public_info")
+    @override_settings(ORCID_URL="https://orcid.org/oauth/authorize")
+    @mock.patch("utils.orcid.requests.head")
+    def test_token_valid_uses_head_request(self, mock_method):
+        mock_method.return_value = requests.Response()
+        mock_method.return_value.status_code = 200
+        self.assertTrue(is_token_valid("https://orcid.org/0000-0002-1825-0097/", "t"))
+        mock_method.assert_called_once()
+        self.assertEqual(
+            mock_method.call_args.args[0],
+            "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record",
+        )
+        self.assertEqual(
+            mock_method.call_args.kwargs["headers"]["Authorization"], "Bearer t"
+        )
+
+    @mock.patch("utils.orcid.requests.head")
     def test_token_invalid(self, mock_method):
         mock_method.return_value = requests.Response()
         mock_method.return_value.status_code = 401

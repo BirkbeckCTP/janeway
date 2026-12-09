@@ -71,12 +71,24 @@ def retrieve_tokens(authorization_code, site):
 
 
 def is_token_valid(orcid_id, token):
+    """Checks an access token against the ORCID public API via HEAD reqeust
+    :param orcid_id: (str) ORCID iD, bare or as a URI
+    :param token: (str) the access token
+    :raises ValidationError: if ORCID reports the token is not valid
+    :return: True if ORCID accepted the token
+    """
+    # TODO: Build these from a base URL
     is_sandbox = "sandbox" in settings.ORCID_URL
-    api_client = OrcidAPI(
-        settings.ORCID_CLIENT_ID, settings.ORCID_CLIENT_SECRET, sandbox=is_sandbox
-    )
-    r = api_client._get_public_info(
-        orcid_id, "record", token, None, "application/orcid+json"
+    host = "pub.sandbox.orcid.org" if is_sandbox else "pub.orcid.org"
+    result = COMPILED_ORCID_REGEX.search(orcid_id or "")
+    bare_orcid_id = result.group(0) if result else orcid_id
+    r = requests.head(
+        f"https://{host}/v3.0/{bare_orcid_id}/record",
+        headers={
+            "Accept": "application/orcid+json",
+            "Authorization": f"Bearer {token}",
+        },
+        timeout=10,
     )
     if r.status_code == 401:
         raise ValidationError(f"Token associated with {orcid_id} is not valid.")

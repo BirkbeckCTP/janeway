@@ -12,7 +12,6 @@ from django.forms import Form, ValidationError
 from django.test import TestCase
 from django.utils import timezone
 from freezegun import freeze_time
-from orcid import PublicAPI
 
 from core import forms, models
 from core.model_utils import (
@@ -369,7 +368,7 @@ class TestAccount(TestCase):
         published_articles = set(self.author_user.published_articles())
         self.assertSetEqual(expected, published_articles)
 
-    @patch.object(PublicAPI, "_get_public_info")
+    @patch("utils.orcid.requests.head")
     def test_orcid_invalid(self, mock_method):
         account = helpers.create_author(self.journal_one)
         account.orcid = "0000-0000-0000-0000"
@@ -396,7 +395,7 @@ class TestAccount(TestCase):
 
         self.assertFalse(account.has_orcid_token)
 
-    @patch.object(PublicAPI, "_get_public_info")
+    @patch("utils.orcid.requests.head")
     def test_orcid_valid(self, mock_method):
         account = helpers.create_author(self.journal_one)
         account.orcid = "0000-0000-0000-0000"
