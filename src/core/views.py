@@ -380,8 +380,13 @@ def orcid_add_action(request, orcid_id, next_url, access_token, expiration):
             messages.WARNING,
             _("You must be logged in to connect an ORCID iD to your account."),
         )
-        next_url = request.get_full_path()
-        return redirect(logic.reverse_with_next("core_login", next_url))
+        # After login, restart the ORCID flow rather than returning here,
+        # the ORCID is single use and has now been used
+        restart_url = logic.reverse_with_query(
+            "core_login_orcid",
+            query_params={"action": "add_profile_orcid", "next": next_url},
+        )
+        return redirect(logic.reverse_with_next("core_login", restart_url))
     # Make sure there isn't already a validated account with this ORCID
     orcid_accounts = models.Account.objects.filter(
         orcid=orcid_id, is_active=True
