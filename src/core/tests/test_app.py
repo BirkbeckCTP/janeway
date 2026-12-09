@@ -762,6 +762,54 @@ class CoreTests(TestCase):
         _r = self.client.post(url, {})
         mock_method.assert_not_called()
 
+    def give_regular_user_orcid(self):
+        self.regular_user.orcid = "0000-0000-0000-0000"
+        self.regular_user.orcid_token = "0a0aaaaa-0aa0-0000-aa00-a00aa0a00000"
+        self.regular_user.orcid_token_expiration = timezone.now() + timedelta(days=1)
+        self.regular_user.save()
+
+    @patch("core.models.revoke_token", return_value=False)
+    @override_settings(ENABLE_ORCID=True)
+    def test_remove_orcid_when_revoke_fails(self, revoke_mock):
+        self.give_regular_user_orcid()
+        self.client.force_login(self.regular_user)
+        self.client.post(reverse("core_edit_profile"), {"remove_orcid": ""})
+
+        self.regular_user.refresh_from_db()
+        revoke_mock.assert_called()
+        self.assertEqual(self.regular_user.orcid, "")
+        self.assertEqual(self.regular_user.orcid_token, "")
+        self.assertIsNone(self.regular_user.orcid_token_expiration)
+
+    @patch("core.models.revoke_token", return_value=True)
+    @override_settings(ENABLE_ORCID=True)
+    def test_staff_remove_orcid_from_user_edit(self, revoke_mock):
+        self.give_regular_user_orcid()
+        self.client.force_login(self.admin_user)
+        url = reverse("core_user_edit", kwargs={"user_id": self.regular_user.pk})
+        self.client.post(url, {"remove_orcid": ""})
+
+        self.regular_user.refresh_from_db()
+        self.assertEqual(self.regular_user.orcid, "")
+        self.assertEqual(self.regular_user.orcid_token, "")
+
+    @patch("core.models.revoke_token", return_value=True)
+    @override_settings(ENABLE_ORCID=True)
+    def test_editor_cannot_remove_orcid_from_user_edit(self, revoke_mock):
+        self.give_regular_user_orcid()
+        editor = helpers.create_user(
+            "orcideditor@example.org", ["editor"], journal=self.journal_one
+        )
+        editor.is_active = True
+        editor.save()
+        self.client.force_login(editor)
+        url = reverse("core_user_edit", kwargs={"user_id": self.regular_user.pk})
+        response = self.client.post(url, {"remove_orcid": ""})
+
+        self.assertEqual(response.status_code, 403)
+        self.regular_user.refresh_from_db()
+        self.assertEqual(self.regular_user.orcid, "0000-0000-0000-0000")
+
     @patch("core.logic.send_orcid_request")
     @override_settings(ENABLE_ORCID=True, URL_CONFIG="domain")
     def test_orcid_request_unrelated_user_denied(self, mock_method):

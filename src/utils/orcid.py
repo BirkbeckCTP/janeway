@@ -84,13 +84,25 @@ def is_token_valid(orcid_id, token):
 
 
 def revoke_token(token):
-    url = settings.ORCID_TOKEN_URL.replace("token", "revoke")
+    """Asks ORCID to revoke an access token.
+    :param token: (str) the access token
+    :return: True if ORCID confirmed the token was revoked
+    """
+    #  revoke url is built from the token url with revoke rather than token
+    # TODO: build these from a base url instead
+    url = settings.ORCID_TOKEN_URL.rstrip("/").rsplit("/", 1)[0] + "/revoke"
     data = {
         "client_id": settings.ORCID_CLIENT_ID,
         "client_secret": settings.ORCID_CLIENT_SECRET,
         "token": token,
     }
-    r = requests.post(url, data=data)
+    try:
+        r = requests.post(url, data=data, timeout=10)
+    except requests.exceptions.RequestException as e:
+        logger.warning("ORCID token revoke request failed: %s", e)
+        return False
+    if r.status_code != 200:
+        logger.warning("ORCID token revoke returned %s", r.status_code)
     return r.status_code == 200
 
 

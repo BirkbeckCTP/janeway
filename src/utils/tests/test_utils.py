@@ -48,6 +48,7 @@ from utils.orcid import (
     encode_state,
     decode_state,
     is_token_valid,
+    revoke_token,
 )
 
 from utils import install
@@ -1523,6 +1524,24 @@ class TestORCiDRecord(TestCase):
         self.assertEqual(
             build_redirect_uri(repo), "http://repo.domain.com/login/orcid/"
         )
+
+    @override_settings(ORCID_TOKEN_URL="https://token.example.org/oauth/token")
+    @mock.patch("utils.orcid.requests.post")
+    def test_revoke_token_url(self, post_mock):
+        post_mock.return_value = requests.Response()
+        post_mock.return_value.status_code = 200
+        self.assertTrue(revoke_token("token"))
+        self.assertEqual(
+            post_mock.call_args.args[0],
+            "https://token.example.org/oauth/revoke",
+        )
+
+    @mock.patch(
+        "utils.orcid.requests.post",
+        side_effect=requests.exceptions.ConnectionError("down"),
+    )
+    def test_revoke_token_network_error(self, _post_mock):
+        self.assertFalse(revoke_token("token"))
 
     @mock.patch.object(PublicAPI, "_get_public_info")
     def test_token_invalid(self, mock_method):

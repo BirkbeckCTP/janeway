@@ -66,7 +66,7 @@ from utils.logger import get_logger
 from utils import logic as utils_logic
 from utils.forms import plain_text_validator
 from production import logic as production_logic
-from utils.orcid import is_token_valid, normalized_orcid
+from utils.orcid import is_token_valid, normalized_orcid, revoke_token
 
 fs = JanewayFileSystemStorage()
 logger = get_logger(__name__)
@@ -1007,6 +1007,15 @@ class Account(AbstractBaseUser, PermissionsMixin):
         if not self.orcid_token or not self.orcid_token_expiration:
             return False
         return timezone.now() < self.orcid_token_expiration
+
+    def remove_orcid(self):
+        """Removes the ORCID and token from this account"""
+        if self.orcid_token and not revoke_token(self.orcid_token):
+            logger.warning(f"Could not revoke ORCID token for {self}")
+        self.orcid = ""
+        self.orcid_token = ""
+        self.orcid_token_expiration = None
+        self.save()
 
     def check_orcid_token(self):
         """
