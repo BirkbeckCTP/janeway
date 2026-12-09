@@ -820,12 +820,13 @@ def edit_profile(request):
         elif "export" in request.POST:
             return logic.export_gdpr_user_profile(user)
         elif "remove_orcid" in request.POST:
-            if orcid.revoke_token(user.orcid_token):
-                user.orcid = ""
-                user.orcid_token = ""
-                user.orcid_token_expiration = None
-                user.save()
-                form = forms.EditAccountForm(instance=user)
+            user.remove_orcid()
+            messages.add_message(
+                request,
+                messages.SUCCESS,
+                _("Your ORCID iD has been removed from your account."),
+            )
+            form = forms.EditAccountForm(instance=user)
 
     template = "admin/core/accounts/edit_profile.html"
     context = {
@@ -1751,6 +1752,17 @@ def user_edit(request, user_id):
     form = forms.EditAccountForm(instance=user)
     registration_form = forms.AdminUserForm(instance=user, request=request)
     next_url = request.GET.get("next", "")
+
+    if request.POST and "remove_orcid" in request.POST:
+        if not request.user.is_staff:
+            raise PermissionDenied("Only staff can remove another user's ORCID iD.")
+        user.remove_orcid()
+        messages.add_message(
+            request,
+            messages.SUCCESS,
+            "ORCID iD removed from account.",
+        )
+        return redirect(request.get_full_path())
 
     if request.POST:
         form = forms.EditAccountForm(request.POST, request.FILES, instance=user)
