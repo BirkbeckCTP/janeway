@@ -139,6 +139,16 @@ class AccountAdmin(UserAdmin):
         admin_utils.PasswordResetInline,
     ]
 
+    actions = ["remove_orcid"]
+
+    @admin.action(description="Remove ORCID iD (and revoke token)")
+    def remove_orcid(self, request, queryset):
+        for account in queryset:
+            account.remove_orcid()
+        self.message_user(
+            request, f"Removed ORCID iD from {queryset.count()} accounts."
+        )
+
     def get_readonly_fields(self, request, obj=None):
         ro_fields = ["orcid_token", "orcid_token_expiration", "date_orcid_requested"]
         if settings.ENABLE_ORCID:
