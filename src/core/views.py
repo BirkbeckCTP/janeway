@@ -415,7 +415,12 @@ def request_orcid(request, account_id):
         core_models.Account,
         pk=account_id,
     )
-    delay = getattr(django_settings, "ORCID_REQUEST_DELAY", 7)
+    if not logic.can_request_orcid(request, user):
+        raise PermissionDenied(
+            "You do not have permission to request an ORCID iD from this account."
+        )
+
+    delay = django_settings.ORCID_REQUEST_DELAY
     if (
         not user.date_orcid_requested is None
         and timezone.now() - user.date_orcid_requested < timedelta(days=delay)

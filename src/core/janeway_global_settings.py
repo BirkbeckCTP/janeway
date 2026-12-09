@@ -493,6 +493,8 @@ ORCID_URL = "https://orcid.org/oauth/authorize"
 ORCID_TOKEN_URL = "https://pub.orcid.org/oauth/token"
 ORCID_CLIENT_SECRET = ""
 ORCID_CLIENT_ID = ""
+# Minimum number of days between ORCID iD request emails sent to an account
+ORCID_REQUEST_DELAY = 7
 
 SESSION_ENGINE = "utils.sessions.janeway_db"
 SESSION_COOKIE_NAME = "JANEWAYSESSID"
