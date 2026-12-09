@@ -307,6 +307,11 @@ def orcid_login_action(request, orcid_id, next_url, access_token, expiration):
                     break
 
     if user is not None:
+        if access_token and (user.orcid == orcid_id or not user.has_orcid_token):
+            user.orcid = orcid_id
+            user.orcid_token = access_token
+            user.orcid_token_expiration = expiration
+            user.save()
         login(
             request,
             user,

@@ -621,6 +621,49 @@ class UserLoginOrcidTests(CoreViewTestsWithData):
             response.redirect_chain[0][0],
         )
 
+    @patch("core.views.orcid.retrieve_tokens")
+    @override_settings(URL_CONFIG="domain")
+    @override_settings(ENABLE_ORCID=True)
+    def test_action_login_stores_token(self, retrieve_tokens):
+        expiration = timezone.now() + timedelta(days=1)
+        retrieve_tokens.return_value = (
+            str(self.orcid_access_token_uuid),
+            expiration,
+            self.user_orcid_uri,
+        )
+        self.client.get(
+            "/login/orcid/",
+            {"code": "12345", "state": self.orcid_state()},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.orcid_token, str(self.orcid_access_token_uuid))
+        self.assertEqual(self.user.orcid_token_expiration, expiration)
+
+    @patch("core.views.orcid.get_orcid_record_details")
+    @patch("core.views.orcid.retrieve_tokens")
+    @override_settings(URL_CONFIG="domain")
+    @override_settings(ENABLE_ORCID=True)
+    def test_action_login_matching_email_stores_orcid_and_token(
+        self, retrieve_tokens, orcid_details
+    ):
+        new_orcid = "0000-0001-2312-3123"
+        expiration = timezone.now() + timedelta(days=1)
+        retrieve_tokens.return_value = (
+            str(self.orcid_access_token_uuid),
+            expiration,
+            new_orcid,
+        )
+        orcid_details.return_value = {"emails": [self.user_email]}
+        self.client.get(
+            "/login/orcid/",
+            {"code": "12345", "state": self.orcid_state()},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.orcid, new_orcid)
+        self.assertEqual(self.user.orcid_token, str(self.orcid_access_token_uuid))
+
     def create_duplicate_orcid_accounts(self, orcid_id):
         # Accounts are ordered by username, so the validated account is
         # considered first and must not be replaced by the unvalidated one.
