@@ -4,6 +4,7 @@ __license__ = "AGPL v3"
 __maintainer__ = "Birkbeck Centre for Technology and Publishing"
 
 import codecs
+import copy
 import hashlib
 import hmac
 import io
@@ -1564,6 +1565,21 @@ class TestORCiDRecord(TestCase):
         mock_method.return_value.reason = "Unauthorized"
         with self.assertRaises(ValidationError):
             is_token_valid("0000-0000-0000-0000", "token")
+
+    @mock.patch("utils.orcid.requests.head")
+    def test_token_check_server_error_raises(self, mock_method):
+        mock_method.return_value = requests.Response()
+        mock_method.return_value.status_code = 503
+        mock_method.return_value.reason = "Service Unavailable"
+        with self.assertRaises(requests.exceptions.HTTPError):
+            is_token_valid("0000-0000-0000-0000", "token")
+
+    def test_record_details_skips_unverified_emails(self):
+        record = copy.deepcopy(self.all_fields)
+        record["person"]["emails"]["email"][0]["verified"] = False
+        with mock.patch("utils.orcid.get_orcid_record", return_value=record):
+            details = get_orcid_record_details("0000-0000-0000-0000")
+        self.assertEqual(details["emails"], [])
 
 
 class URLLogicTests(TestCase):

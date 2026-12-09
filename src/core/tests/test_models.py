@@ -413,6 +413,23 @@ class TestAccount(TestCase):
         self.assertIsNotNone(account.orcid_token)
         self.assertIsNotNone(account.orcid_token_expiration)
 
+    @patch("utils.orcid.requests.head")
+    def test_orcid_server_error_keeps_stored_token(self, mock_method):
+        account = helpers.create_author(self.journal_one)
+        account.orcid = "0000-0000-0000-0000"
+        account.orcid_token = "token"
+        account.orcid_token_expiration = timezone.make_aware(
+            timezone.datetime(2050, 1, 1, 0, 0, 0)
+        )
+        account.save()
+
+        mock_method.return_value = Response()
+        mock_method.return_value.status_code = 503
+        mock_method.return_value.reason = "Service Unavailable"
+
+        self.assertTrue(account.check_orcid_token())
+        self.assertEqual(account.orcid_token, "token")
+
 
 class TestSVGImageFormField(TestCase):
     def test_upload_svg_to_svg_image_form_field(self):
