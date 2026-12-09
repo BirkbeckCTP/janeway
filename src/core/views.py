@@ -215,6 +215,10 @@ def user_login_orcid(request):
     # the callback can be tied to the session that started the flow.
     orcid_code = request.GET.get("code", "")
     if not orcid_code:
+        # Connecting an ORCID iD needs a logged in user. Send them to log in
+        # first, otherwise the ORCID round trip is wasted.
+        if action == "add_profile_orcid" and not request.user.is_authenticated:
+            return login_then_restart_orcid_add(request, next_url)
         flow_secret = secrets.token_urlsafe(32)
         request.session[ORCID_FLOW_SECRET_SESSION_KEY] = flow_secret
         base = django_settings.ORCID_URL
@@ -229,9 +233,11 @@ def user_login_orcid(request):
         return redirect(orcid_login_url)
 
     expected_flow_secret = request.session.pop(ORCID_FLOW_SECRET_SESSION_KEY, "")
+    # Compare as bytes: compare_digest raises TypeError on non-ASCII str,
+    # and the state value comes from the request.
     if not expected_flow_secret or not secrets.compare_digest(
-        expected_flow_secret,
-        state.get("flow_secret", ""),
+        expected_flow_secret.encode(),
+        state.get("flow_secret", "").encode(),
     ):
         logger.warning("ORCID callback rejected: flow secret did not match session.")
         messages.add_message(
@@ -369,24 +375,29 @@ def orcid_register_action(request, orcid_id, next_url, access_token, expiration)
         )
 
 
+def login_then_restart_orcid_add(request, next_url):
+    """
+    Sends a logged out user to log in, then back to the start of the
+    add ORCID flow. The flow is restarted rather than resumed because an
+    ORCID code is single use.
+    """
+    messages.add_message(
+        request,
+        messages.WARNING,
+        _("You must be logged in to connect an ORCID iD to your account."),
+    )
+    restart_url = logic.reverse_with_query(
+        "core_login_orcid",
+        query_params={"action": "add_profile_orcid", "next": next_url},
+    )
+    return redirect(logic.reverse_with_next("core_login", restart_url))
+
+
 def orcid_add_action(request, orcid_id, next_url, access_token, expiration):
     if not request.user.is_authenticated:
-        # this case is very unlikely but since this view
-        # doesn't require a login check to ensure they are
-        # already logged in, if not just redirect to
-        # non-orcid login
-        messages.add_message(
-            request,
-            messages.WARNING,
-            _("You must be logged in to connect an ORCID iD to your account."),
-        )
-        # After login, restart the ORCID flow rather than returning here,
-        # the ORCID is single use and has now been used
-        restart_url = logic.reverse_with_query(
-            "core_login_orcid",
-            query_params={"action": "add_profile_orcid", "next": next_url},
-        )
-        return redirect(logic.reverse_with_next("core_login", restart_url))
+        # user_login_orcid sends logged out users to log in before going to
+        # ORCID, but the session can still end while they are on orcid.org.
+        return login_then_restart_orcid_add(request, next_url)
     # Make sure there isn't already a validated account with this ORCID
     orcid_accounts = models.Account.objects.filter(
         orcid=orcid_id, is_active=True

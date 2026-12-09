@@ -813,6 +813,41 @@ class UserLoginOrcidTests(CoreViewTestsWithData):
         self.assertEqual(response.url, self.core_login_with_next)
         retrieve_tokens.assert_not_called()
 
+    @patch("core.views.orcid.retrieve_tokens")
+    @override_settings(URL_CONFIG="domain")
+    @override_settings(ENABLE_ORCID=True)
+    def test_callback_with_non_ascii_flow_secret_is_rejected(self, retrieve_tokens):
+        retrieve_tokens.return_value = "token", None, self.user_orcid_uri
+        self.orcid_state()
+        get_data = {
+            "code": "12345",
+            "state": orcid.encode_state(
+                self.next_url_raw, "login", flow_secret="sécret"
+            ),
+        }
+        response = self.client.get(
+            "/login/orcid/",
+            get_data,
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertEqual(response.url, self.core_login_with_next)
+        retrieve_tokens.assert_not_called()
+
+    @override_settings(URL_CONFIG="domain")
+    @override_settings(ENABLE_ORCID=True)
+    def test_action_add_logged_out_logs_in_before_orcid(self):
+        response = self.client.get(
+            "/login/orcid/",
+            {"action": "add_profile_orcid", "next": self.next_url_raw},
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertTrue(response.url.startswith("/login/?next="))
+        self.assertIn("add_profile_orcid", response.url)
+        self.assertNotIn(
+            core_views.ORCID_FLOW_SECRET_SESSION_KEY,
+            self.client.session,
+        )
+
 
 class GetResetTokenTests(CoreViewTestsWithData):
     @patch("core.views.logic.start_reset_process")

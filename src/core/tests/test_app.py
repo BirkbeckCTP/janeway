@@ -783,6 +783,22 @@ class CoreTests(TestCase):
 
     @patch("core.models.revoke_token", return_value=True)
     @override_settings(ENABLE_ORCID=True)
+    def test_remove_unvalidated_orcid(self, revoke_mock):
+        self.regular_user.orcid = "0000-0000-0000-0000"
+        self.regular_user.save()
+        self.client.force_login(self.regular_user)
+
+        response = self.client.get(reverse("core_edit_profile"))
+        self.assertContains(response, 'name="remove_orcid"')
+
+        self.client.post(reverse("core_edit_profile"), {"remove_orcid": ""})
+        self.regular_user.refresh_from_db()
+        self.assertEqual(self.regular_user.orcid, "")
+        # Nothing to revoke without a token
+        revoke_mock.assert_not_called()
+
+    @patch("core.models.revoke_token", return_value=True)
+    @override_settings(ENABLE_ORCID=True)
     def test_staff_remove_orcid_from_user_edit(self, revoke_mock):
         self.give_regular_user_orcid()
         self.client.force_login(self.admin_user)

@@ -92,6 +92,10 @@ def is_token_valid(orcid_id, token):
     )
     if r.status_code == 401:
         raise ValidationError(f"Token associated with {orcid_id} is not valid.")
+    # Treat ORCID server errors like being unreachable, so callers can fall
+    # back to the stored token instead of treating it as invalid.
+    if r.status_code >= 500:
+        r.raise_for_status()
     return r.status_code == 200
 
 
@@ -176,7 +180,13 @@ def get_orcid_record_details(orcid):
         user_record = record["person"]
         # Order matters here, we want to get emails first in case anything
         # goes wrong with person details below
-        details["emails"] = [email["email"] for email in user_record["emails"]["email"]]
+        # Only verified emails, since these are used to match the ORCID
+        # record to an existing account at login.
+        details["emails"] = [
+            email["email"]
+            for email in user_record["emails"]["email"]
+            if email.get("verified")
+        ]
 
         name = user_record.get("name", None)
         if name:
