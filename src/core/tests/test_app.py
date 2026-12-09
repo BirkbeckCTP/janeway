@@ -753,6 +753,7 @@ class CoreTests(TestCase):
         self.regular_user.date_orcid_requested = timezone.now()
         self.regular_user.save()
 
+        self.client.force_login(self.admin_user)
         url = reverse_with_next(
             "request_orcid",
             reverse("core_edit_profile"),
@@ -760,3 +761,34 @@ class CoreTests(TestCase):
         )
         _r = self.client.post(url, {})
         mock_method.assert_not_called()
+
+    @patch("core.logic.send_orcid_request")
+    @override_settings(ENABLE_ORCID=True, URL_CONFIG="domain")
+    def test_orcid_request_unrelated_user_denied(self, mock_method):
+        # second_user is a reviewer on the journal but shares no article
+        # with regular_user
+        self.client.force_login(self.second_user)
+        url = reverse_with_next(
+            "request_orcid",
+            reverse("core_edit_profile"),
+            kwargs={"account_id": self.regular_user.pk},
+        )
+        response = self.client.post(url, {})
+
+        self.assertEqual(response.status_code, 403)
+        mock_method.assert_not_called()
+
+    @patch("core.logic.send_orcid_request")
+    @override_settings(ENABLE_ORCID=True, URL_CONFIG="domain")
+    def test_orcid_request_co_author_allowed(self, mock_method):
+        self.regular_user.snapshot_as_author(self.article_one)
+        self.second_user.snapshot_as_author(self.article_one)
+        self.client.force_login(self.second_user)
+        url = reverse_with_next(
+            "request_orcid",
+            reverse("core_edit_profile"),
+            kwargs={"account_id": self.regular_user.pk},
+        )
+        self.client.post(url, {})
+
+        mock_method.assert_called()

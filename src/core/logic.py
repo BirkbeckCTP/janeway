@@ -32,6 +32,7 @@ from utils.function_cache import cache
 from review import models as review_models
 from utils import render_template, notify_helpers, setting_handler
 from submission import models as submission_models
+from repository import models as repository_models
 from comms import models as comms_models
 from utils import shared, logic as utils_logic
 from utils.logger import get_logger
@@ -150,6 +151,49 @@ def send_confirmation_link(request, new_user):
         context,
         log_dict=log_dict,
     )
+
+
+def can_request_orcid(request, account):
+    """
+    Checks if the request user is allowed to send an ORCID request to some
+    other user based on reqest site context
+    :param request: HttpRequest object
+    :param account: Account object the request would be sent to
+    :return: bool
+    """
+    user = request.user
+    if user.is_staff:
+        return True
+
+    if request.journal:
+        if user.is_editor(request) or user.is_journal_manager(request.journal):
+            return True
+        return (
+            submission_models.Article.objects.filter(
+                journal=request.journal,
+                frozenauthor__author=account,
+            )
+            .filter(
+                Q(owner=user)
+                | Q(frozenauthor__author=user)
+                | Q(editorassignment__editor=user)
+            )
+            .exists()
+        )
+
+    if request.repository:
+        if user.is_repository_manager(request.repository):
+            return True
+        return (
+            repository_models.Preprint.objects.filter(
+                repository=request.repository,
+                preprintauthor__account=account,
+            )
+            .filter(Q(owner=user) | Q(preprintauthor__account=user))
+            .exists()
+        )
+
+    return False
 
 
 def send_orcid_request(request, user):
