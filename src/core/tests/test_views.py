@@ -664,6 +664,23 @@ class UserLoginOrcidTests(CoreViewTestsWithData):
         self.assertEqual(self.user.orcid, new_orcid)
         self.assertEqual(self.user.orcid_token, str(self.orcid_access_token_uuid))
 
+    @patch("core.views.orcid.retrieve_tokens")
+    @override_settings(URL_CONFIG="domain")
+    @override_settings(ENABLE_ORCID=True)
+    def test_action_add_logged_out_restarts_flow_after_login(self, retrieve_tokens):
+        retrieve_tokens.return_value = "token", None, self.user_orcid_uri
+        response = self.client.get(
+            "/login/orcid/",
+            {
+                "code": "12345",
+                "state": self.orcid_state(action="add_profile_orcid"),
+            },
+            SERVER_NAME=self.journal_one.domain,
+        )
+        self.assertTrue(response.url.startswith("/login/?next="))
+        self.assertNotIn("12345", response.url)
+        self.assertIn("add_profile_orcid", response.url)
+
     def create_duplicate_orcid_accounts(self, orcid_id):
         # Accounts are ordered by username, so the validated account is
         # considered first and must not be replaced by the unvalidated one.
