@@ -109,6 +109,9 @@ INSTALLED_APPS = [
 INSTALLED_APPS += plugin_installed_apps.load_plugin_apps(BASE_DIR)
 INSTALLED_APPS += plugin_installed_apps.load_homepage_element_apps(BASE_DIR)
 
+if IN_TEST_RUNNER:
+    # core.urls includes debug_toolbar.urls under the test runner
+    INSTALLED_APPS += ["debug_toolbar"]
 
 MIDDLEWARE = (
     "django.contrib.sessions.middleware.SessionMiddleware",
