@@ -612,9 +612,10 @@ class CoreTests(TestCase):
     def test_profile_orcid_disabled(self):
         self.client.force_login(self.admin_user)
         response = self.client.get(reverse("core_edit_profile"))
-        self.assertContains(
-            response, '<input type="text" name="orcid" maxlength="40" id="id_orcid">'
-        )
+        # The iD is read-only and there is no way to connect one
+        self.assertNotContains(response, 'name="orcid"')
+        self.assertNotContains(response, "Connect your ORCID")
+        self.assertContains(response, "No ORCID")
 
     @override_settings(ENABLE_ORCID=True)
     def test_profile_orcid_enabled_no_orcid(self):
@@ -677,6 +678,8 @@ class CoreTests(TestCase):
         self.regular_user.orcid = "0000-0000-0000-0000"
         self.regular_user.orcid_token = "0a0aaaaa-0aa0-0000-aa00-a00aa0a00000"
         self.regular_user.save()
+        # Managers can only edit accounts with a role in their journal
+        self.regular_user.add_account_role("author", journal)
 
         self.client.force_login(journal_manager)
 

@@ -55,12 +55,19 @@
               <th>Email Address</th>
               <th>First Name</th>
               <th>Last Name</th>
+              <th>ORCID iD</th>
             </tr>
             {% for author in preprint.frozen_authors %}
               <tr>
                 <td>{{ author.email|default_if_none:"" }}</td>
                 <td>{{ author.first_name }}</td>
                 <td>{{ author.last_name }}</td>
+                <td>
+                  {% include "admin/elements/orcid_display.html" %}
+                  {% if settings.ENABLE_ORCID and not author.is_orcid_valid and author.author %}
+                    {% include "admin/elements/orcid_request.html" with account=author.author %}
+                  {% endif %}
+                </td>
               </tr>
             {% endfor %}
           </table>

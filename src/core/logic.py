@@ -187,9 +187,9 @@ def can_request_orcid(request, account):
         return (
             repository_models.Preprint.objects.filter(
                 repository=request.repository,
-                preprintauthor__account=account,
+                frozenauthor__author=account,
             )
-            .filter(Q(owner=user) | Q(preprintauthor__account=user))
+            .filter(Q(owner=user) | Q(frozenauthor__author=user))
             .exists()
         )
 

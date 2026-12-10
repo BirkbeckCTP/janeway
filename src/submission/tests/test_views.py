@@ -403,10 +403,13 @@ class TestSubmitInfoKeywords(TestSubmitViewsBase):
             },
             SERVER_NAME=self.journal_one.domain,
         )
+        # Only read the form when the view re-rendered it, so a redirect
+        # does not fail on context left over from other templates.
+        form = response.context.get("form") if response.context else None
         self.assertEqual(
             response.status_code,
             302,
-            response.context["form"].errors if response.context else None,
+            form.errors if form else None,
         )
         self.assertEqual(
             response.url,

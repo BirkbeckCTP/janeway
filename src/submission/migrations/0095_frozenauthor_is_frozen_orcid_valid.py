@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("submission", "0088_auto_20250506_1214"),
+        ("submission", "0094_remove_creditrecord_preprint_author"),
     ]
 
     operations = [

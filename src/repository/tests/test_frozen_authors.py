@@ -1,10 +1,12 @@
+from datetime import timedelta
 from unittest import mock
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from api import serializers as api_serializers
-from core import models as core_models
+from core import logic as core_logic, models as core_models
 from repository import logic as repository_logic, models as rm
 from submission import models as sm
 from utils.testing import helpers
@@ -99,6 +101,38 @@ class TestPreprintVersionAuthors(PreprintFrozenAuthorTestBase):
             [author.full_name() for author in self.preprint.frozen_authors()],
             ["Olive Owner"],
         )
+
+
+class TestPreprintAuthorOrcid(PreprintFrozenAuthorTestBase):
+    def test_superseded_version_keeps_orcid_validity(self):
+        self.owner.orcid = "0000-0002-1825-0097"
+        self.owner.orcid_token = "token"
+        self.owner.orcid_token_expiration = timezone.now() + timedelta(days=1)
+        self.owner.save()
+        old_version = self.preprint.current_version
+        self.preprint.make_new_version(self.version_file)
+
+        # The account loses its token after the version was superseded
+        self.owner.orcid_token = ""
+        self.owner.save()
+
+        old_version.refresh_from_db()
+        snapshot = old_version.authors.get()
+        self.assertEqual(snapshot.orcid, "0000-0002-1825-0097")
+        self.assertTrue(snapshot.is_orcid_valid)
+
+    def test_owner_can_request_orcid_from_co_author(self):
+        sm.FrozenAuthor.snapshot_account_for_preprint(
+            self.co_author_account,
+            self.preprint,
+        )
+        request = self.make_request(user=self.owner)
+        self.assertTrue(core_logic.can_request_orcid(request, self.co_author_account))
+
+    def test_unrelated_user_cannot_request_orcid(self):
+        stranger = helpers.create_user("frozen_stranger@janeway.systems")
+        request = self.make_request(user=stranger)
+        self.assertFalse(core_logic.can_request_orcid(request, self.owner))
 
 
 class TestPreprintFrozenAuthorPermissions(PreprintFrozenAuthorTestBase):
