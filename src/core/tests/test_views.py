@@ -602,7 +602,9 @@ class UserLoginOrcidTests(CoreViewTestsWithData):
         inactive_user.is_active = False
         retrieve_tokens.return_value = (
             self.orcid_access_token_uuid,
-            datetime.datetime(2050, 5, 17, 10, 30, 0, tzinfo=timezone.get_current_timezone()),
+            datetime.datetime(
+                2050, 5, 17, 10, 30, 0, tzinfo=timezone.get_current_timezone()
+            ),
             inactive_orcid,
         )
         orcid_details.return_value = {"emails": [inactive_email]}
@@ -625,7 +627,7 @@ class UserLoginOrcidTests(CoreViewTestsWithData):
     @override_settings(URL_CONFIG="domain")
     @override_settings(ENABLE_ORCID=True)
     def test_action_login_stores_token(self, retrieve_tokens):
-        expiration = timezone.now() + timedelta(days=1)
+        expiration = timezone.now() + datetime.timedelta(days=1)
         retrieve_tokens.return_value = (
             str(self.orcid_access_token_uuid),
             expiration,
@@ -648,7 +650,7 @@ class UserLoginOrcidTests(CoreViewTestsWithData):
         self, retrieve_tokens, orcid_details
     ):
         new_orcid = "0000-0001-2312-3123"
-        expiration = timezone.now() + timedelta(days=1)
+        expiration = timezone.now() + datetime.timedelta(days=1)
         retrieve_tokens.return_value = (
             str(self.orcid_access_token_uuid),
             expiration,
@@ -2526,7 +2528,7 @@ class AccountIdentityTests(CoreViewTestsWithData):
             SERVER_NAME=self.journal_one.domain,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, self.user_orcid_uri)
+        self.assertContains(response, self.user_orcid)
         self.assertNotContains(response, 'name="orcid"')
 
     @patch("core.views.logic.password_policy_check")
@@ -2600,10 +2602,10 @@ class AccountIdentityTests(CoreViewTestsWithData):
             is_active=True,
             orcid=self.user_orcid_uri,
         )
-        retrieve_tokens.return_value = self.user_orcid_uri
+        retrieve_tokens.return_value = "token", None, self.user_orcid_uri
         response = self.client.get(
             "/login/orcid/",
-            {"code": "12345", "state": self.state_login},
+            {"code": "12345", "state": self.orcid_state()},
             SERVER_NAME=self.journal_one.domain,
         )
         self.assertEqual(response.status_code, 302)

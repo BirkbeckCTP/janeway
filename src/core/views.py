@@ -285,32 +285,34 @@ def orcid_login_action(request, orcid_id, next_url, access_token, expiration):
     # if we have exactly one account with this orcid do the login
     if orcid_accounts.count() == 1:
         user = orcid_accounts.first()
+    elif orcid_accounts.count() > 1:
+        # ORCID iDs used to be free text, so a duplicate may not belong to
+        # the person signing in. Only log in when exactly one of the
+        # accounts has a validated ORCID iD.
+        validated_accounts = [a for a in orcid_accounts if a.check_orcid_token()]
+        if len(validated_accounts) != 1:
+            messages.add_message(
+                request,
+                messages.WARNING,
+                _(
+                    "More than one account is linked to this ORCID. "
+                    "Please log in with your email address and password, "
+                    "or contact us for help."
+                ),
+            )
+            return redirect(logic.reverse_with_next("core_login", next_url))
+        user = validated_accounts[0]
     else:
         user = None
         orcid_details = orcid.get_orcid_record_details(orcid_id)
         emails = orcid_details.get("emails", [])
-        # if we have more than one account with this orcid
-        # find the best match (first, if orcid is validated
-        # second if email is listed in data from orcid)
-        if orcid_accounts.count() > 1:
-
-            def match_rank(account):
-                email_index = (
-                    emails.index(account.email)
-                    if account.email in emails
-                    else len(emails)
-                )
-                return (not account.check_orcid_token(), email_index)
-
-            user = min(orcid_accounts, key=match_rank)
-        else:
-            # if there are no accounts with this orcid
-            # look for an account with emails reported by orcid
-            for e in emails:
-                email_accounts = models.Account.objects.filter(email=e, is_active=True)
-                if email_accounts.exists():
-                    user = email_accounts.first()
-                    break
+        # if there are no accounts with this orcid
+        # look for an account with emails reported by orcid
+        for e in emails:
+            email_accounts = models.Account.objects.filter(email=e, is_active=True)
+            if email_accounts.exists():
+                user = email_accounts.first()
+                break
 
     if user is not None:
         if access_token and (user.orcid == orcid_id or not user.has_orcid_token):

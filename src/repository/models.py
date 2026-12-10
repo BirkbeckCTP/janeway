@@ -1123,6 +1123,7 @@ class Preprint(model_utils.AbstractSiteChild, models.Model):
                 preprint_version=version,
                 frozen_email=frozen_author.email or "",
                 frozen_orcid=frozen_author.orcid or "",
+                is_frozen_orcid_valid=frozen_author.is_orcid_valid,
                 frozen_biography=frozen_author.biography or "",
             )
         for answer in self.repositoryfieldanswer_set.all():

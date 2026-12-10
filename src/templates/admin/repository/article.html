@@ -260,7 +260,12 @@
                         <tr id="authors-{{ author.pk }}">
                             <td>{{ author.full_name }}</td>
                             <td>{{ author.email|default_if_none:"" }}</td>
-                            <td>{{ author.orcid|default:"" }}</td>
+                            <td>
+                                {% include "admin/elements/orcid_display.html" %}
+                                {% if settings.ENABLE_ORCID and not author.is_orcid_valid and author.author %}
+                                    {% include "admin/elements/orcid_request.html" with account=author.author %}
+                                {% endif %}
+                            </td>
                             <td>{% for affiliation in author.affiliations %}{{ affiliation }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
                         </tr>
                     {% empty %}
